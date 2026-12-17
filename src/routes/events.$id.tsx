@@ -9,6 +9,7 @@ import { purchaseTicket, createTicketCheckout, listMyPurchases } from "@/lib/mon
 import { getEventOrganizers, type Organizer, type PersonKind } from "@/lib/organizers.functions";
 import { getEventMeta } from "@/lib/event-meta.functions";
 import { siteUrl } from "@/lib/site-url";
+import { getPublicCoordinator } from "@/lib/coordinator.functions";
 import { Button } from "@/components/ui/button";
 import { PrivateEventGate } from "@/components/private-event-gate";
 import { SiteFooter } from "@/components/site-footer";
@@ -283,6 +284,23 @@ function PublicEventDetail() {
   const [goingOverride, setGoingOverride] = useState<number | null>(null);
   const [rsvpBusy, setRsvpBusy] = useState(false);
   const [rsvpNote, setRsvpNote] = useState<string | null>(null);
+  /** Whether this event's calendar has switched on the newsletter sign-up;
+   *  looked up only once a visitor has actually RSVP'd. */
+  const [newsletterNudge, setNewsletterNudge] = useState(false);
+
+  useEffect(() => {
+    const slug = data?.coordinatorSlug;
+    if (myRsvp !== "going" || !slug) return;
+    let cancelled = false;
+    getPublicCoordinator({ data: { slug } })
+      .then((c) => {
+        if (!cancelled) setNewsletterNudge(c?.show_newsletter_signup === true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [myRsvp, data?.coordinatorSlug]);
   const [sponsorOpen, setSponsorOpen] = useState(false);
 
   useEffect(() => {
@@ -802,6 +820,14 @@ function PublicEventDetail() {
                         : "RSVP now"}
                 </Button>
                 {rsvpNote && <p className="mt-2 text-xs text-slate-600">{rsvpNote}</p>}
+                {myRsvp === "going" && newsletterNudge && (
+                  <p className="mt-3 text-xs text-slate-700" data-testid="rsvp-newsletter-nudge">
+                    Want more like this?{" "}
+                    <Link to="/marketing/subscribe" className="font-semibold underline">
+                      Get weekly event roundups
+                    </Link>
+                  </p>
+                )}
               </div>
 
               <div className="rounded-2xl border border-slate-100 bg-white p-5">

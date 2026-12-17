@@ -49,6 +49,12 @@ export function BrandingSettings() {
   const [secondary, setSecondary] = useState(DEFAULT_SECONDARY);
   const [customCss, setCustomCss] = useState("");
   const [headerImageUrl, setHeaderImageUrl] = useState<string | null>(null);
+  const [pageLayout, setPageLayout] = useState<"classic" | "immersive">("classic");
+  const [tagline, setTagline] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [newsletter, setNewsletter] = useState(false);
+  const [areasText, setAreasText] = useState("");
+  const [domain, setDomain] = useState("");
   const [usedBytes, setUsedBytes] = useState(0);
   const [headerImages, setHeaderImages] = useState<BrandingHeaderImage[]>([]);
   const [headerBusy, setHeaderBusy] = useState<string | null>(null); // "uploading" | a path being acted on
@@ -67,6 +73,12 @@ export function BrandingSettings() {
         setSecondary(p.secondary_color || DEFAULT_SECONDARY);
         setCustomCss(p.custom_css ?? "");
         setHeaderImageUrl(p.header_image_url ?? null);
+        setPageLayout(p.page_layout === "immersive" ? "immersive" : "classic");
+        setTagline(p.hero_tagline ?? "");
+        setVideoUrl(p.hero_video_url ?? "");
+        setNewsletter(p.show_newsletter_signup === true);
+        setAreasText((p.sub_areas ?? []).join("\n"));
+        setDomain(p.custom_domain ?? "");
       })
       .catch((e) => toast.error(e instanceof Error ? e.message : "Could not load your branding"))
       .finally(() => setLoading(false));
@@ -162,6 +174,8 @@ export function BrandingSettings() {
       setPrimary(updated.primary_color || DEFAULT_PRIMARY);
       setSecondary(updated.secondary_color || DEFAULT_SECONDARY);
       setCustomCss(updated.custom_css ?? "");
+      setAreasText((updated.sub_areas ?? []).join("\n"));
+      setDomain(updated.custom_domain ?? "");
       toast.success("Branding saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save");
@@ -326,6 +340,141 @@ export function BrandingSettings() {
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Page layout</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Header style</legend>
+            {(
+              [
+                ["classic", "Classic", "Compact header with your logo, name and description."],
+                [
+                  "immersive",
+                  "Immersive",
+                  "Full-width hero in your primary color (or your header image or video), a wave divider, and a filter bar in your secondary color.",
+                ],
+              ] as const
+            ).map(([value, label, help]) => (
+              <label key={value} className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="page-layout"
+                  value={value}
+                  checked={pageLayout === value}
+                  onChange={() => setPageLayout(value)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="font-medium">{label}</span>
+                  <span className="block text-muted-foreground">{help}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="space-y-1.5">
+            <Label htmlFor="hero-tagline">Tagline (immersive header)</Label>
+            <Input
+              id="hero-tagline"
+              value={tagline}
+              maxLength={80}
+              onChange={(e) => setTagline(e.target.value)}
+              placeholder="What's happening in our town"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="hero-video">Background video link (optional)</Label>
+            <Input
+              id="hero-video"
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+              placeholder="https://…/clip.mp4"
+            />
+            <p className="text-xs text-muted-foreground">
+              A short, silent, looping clip. It plays muted behind the immersive header with a
+              pause button, and is hidden for visitors who prefer reduced motion. Text over a photo
+              or video is always white on a darkened image so it stays readable.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="sub-areas">Areas / neighborhoods (one per line)</Label>
+            <Textarea
+              id="sub-areas"
+              rows={5}
+              value={areasText}
+              onChange={(e) => setAreasText(e.target.value)}
+              placeholder={"Downtown\nNorth side"}
+            />
+            <p className="text-xs text-muted-foreground">
+              Events can be tagged with one of these, and visitors can filter your calendar by it.
+              Leave empty to hide the filter.
+            </p>
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={newsletter}
+              onChange={(e) => setNewsletter(e.target.checked)}
+              className="mt-1"
+            />
+            <span>
+              <span className="font-medium">Show the newsletter sign-up on my calendar</span>
+              <span className="block text-muted-foreground">
+                Adds a "Get weekly event roundups" form at the bottom of your public page.
+              </span>
+            </span>
+          </label>
+          <Button
+            onClick={() =>
+              save({
+                page_layout: pageLayout,
+                hero_tagline: tagline,
+                hero_video_url: videoUrl,
+                show_newsletter_signup: newsletter,
+                sub_areas: areasText.split(/[\n,]/),
+              })
+            }
+            disabled={saving}
+          >
+            {saving ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 h-4 w-4" />
+            )}
+            Save page layout
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Your own web address</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            If you have your own domain, visitors to it land on your calendar instead of the
+            general events feed. The domain also has to be connected to this site by the platform
+            owner before it works.
+          </p>
+          <Label htmlFor="custom-domain">Domain</Label>
+          <Input
+            id="custom-domain"
+            value={domain}
+            onChange={(e) => setDomain(e.target.value)}
+            placeholder="events.example.com"
+          />
+          <Button onClick={() => save({ custom_domain: domain })} disabled={saving}>
+            {saving ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 h-4 w-4" />
+            )}
+            Save domain
+          </Button>
         </CardContent>
       </Card>
 

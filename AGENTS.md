@@ -15,3 +15,5 @@
 - Route transitions show an immediate pending state rather than retaining the previous page; keep Query in control of preload freshness.
 - Mock-browser tests use isolated environment/dependency caches and a fixed loopback CSP exception only in local development test mode; production security policy remains unchanged.
 - Public submission dates and times retain native inputs plus accessible in-page mouse pickers, avoiding reliance on browser-owned popups.
+- Tenant-specific looks are opt-in fields on the coordinator profile read through the public profile RPC, never branches on a slug, so other calendars render unchanged unless they opt in.
+- A calendar's own domain resolves by request host at `/` only, and platform hosts are never claimable or resolvable, so a profile value cannot redirect the platform's home page.

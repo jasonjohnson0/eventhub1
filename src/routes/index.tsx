@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { getHostCoordinatorSlug } from "@/lib/coordinator.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -9,7 +10,11 @@ export const Route = createFileRoute("/")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  beforeLoad: () => {
+  // A calendar that has bound its own domain is that domain's home page;
+  // every other host keeps the cross-calendar feed.
+  beforeLoad: async () => {
+    const slug = await getHostCoordinatorSlug().catch(() => null);
+    if (slug) throw redirect({ to: "/c/$slug", params: { slug } });
     throw redirect({ to: "/events" });
   },
 });

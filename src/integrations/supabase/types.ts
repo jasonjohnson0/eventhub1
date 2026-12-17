@@ -392,8 +392,11 @@ export type Database = {
           favicon_url: string | null
           full_name: string | null
           header_image_url: string | null
+          hero_tagline: string | null
+          hero_video_url: string | null
           language: string
           logo_url: string | null
+          page_layout: string
           phone: string | null
           primary_color: string
           secondary_color: string
@@ -401,7 +404,9 @@ export type Database = {
           setup_completed_at: string | null
           setup_step: number
           show_nearby_events: boolean
+          show_newsletter_signup: boolean
           slug: string | null
+          sub_areas: string[]
           terms_accepted_at: string | null
           timezone: string
           updated_at: string
@@ -429,8 +434,11 @@ export type Database = {
           favicon_url?: string | null
           full_name?: string | null
           header_image_url?: string | null
+          hero_tagline?: string | null
+          hero_video_url?: string | null
           language?: string
           logo_url?: string | null
+          page_layout?: string
           phone?: string | null
           primary_color?: string
           secondary_color?: string
@@ -438,7 +446,9 @@ export type Database = {
           setup_completed_at?: string | null
           setup_step?: number
           show_nearby_events?: boolean
+          show_newsletter_signup?: boolean
           slug?: string | null
+          sub_areas?: string[]
           terms_accepted_at?: string | null
           timezone?: string
           updated_at?: string
@@ -465,8 +475,11 @@ export type Database = {
           favicon_url?: string | null
           full_name?: string | null
           header_image_url?: string | null
+          hero_tagline?: string | null
+          hero_video_url?: string | null
           language?: string
           logo_url?: string | null
+          page_layout?: string
           phone?: string | null
           primary_color?: string
           secondary_color?: string
@@ -474,7 +487,9 @@ export type Database = {
           setup_completed_at?: string | null
           setup_step?: number
           show_nearby_events?: boolean
+          show_newsletter_signup?: boolean
           slug?: string | null
+          sub_areas?: string[]
           terms_accepted_at?: string | null
           timezone?: string
           updated_at?: string
@@ -1302,6 +1317,7 @@ export type Database = {
           id: string
           is_demo: boolean
           is_exception: boolean
+          is_featured: boolean
           livestream_provider: Database["public"]["Enums"]["livestream_provider"]
           location: string | null
           max_capacity: number | null
@@ -1312,6 +1328,7 @@ export type Database = {
           series_original_start: string | null
           start_time: string
           status: Database["public"]["Enums"]["event_status"]
+          sub_area: string | null
           tags: string[]
           timezone: string
           title: string
@@ -1332,6 +1349,7 @@ export type Database = {
           id?: string
           is_demo?: boolean
           is_exception?: boolean
+          is_featured?: boolean
           livestream_provider?: Database["public"]["Enums"]["livestream_provider"]
           location?: string | null
           max_capacity?: number | null
@@ -1342,6 +1360,7 @@ export type Database = {
           series_original_start?: string | null
           start_time: string
           status?: Database["public"]["Enums"]["event_status"]
+          sub_area?: string | null
           tags?: string[]
           timezone: string
           title: string
@@ -1361,6 +1380,7 @@ export type Database = {
           id?: string
           is_demo?: boolean
           is_exception?: boolean
+          is_featured?: boolean
           livestream_provider?: Database["public"]["Enums"]["livestream_provider"]
           location?: string | null
           max_capacity?: number | null
@@ -1371,6 +1391,7 @@ export type Database = {
           series_original_start?: string | null
           start_time?: string
           status?: Database["public"]["Enums"]["event_status"]
+          sub_area?: string | null
           tags?: string[]
           timezone?: string
           title?: string
@@ -2682,6 +2703,10 @@ export type Database = {
         Args: { p_coordinator_id: string }
         Returns: string
       }
+      get_coordinator_slug_by_domain: {
+        Args: { p_host: string }
+        Returns: string
+      }
       get_event_rsvp_counts: {
         Args: { p_event_id: string }
         Returns: {
@@ -2746,11 +2771,16 @@ export type Database = {
           description: string
           favicon_url: string
           header_image_url: string
+          hero_tagline: string
+          hero_video_url: string
           logo_url: string
+          page_layout: string
           primary_color: string
           secondary_color: string
           show_nearby_events: boolean
+          show_newsletter_signup: boolean
           slug: string
+          sub_areas: string[]
         }[]
       }
       get_public_coordinator_sponsors: {

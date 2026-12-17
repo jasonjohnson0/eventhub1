@@ -1,3 +1,4 @@
+import { getCoordinatorProfile } from "@/lib/onboarding.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -273,6 +274,9 @@ function EventPage() {
   const [eLocation, setELocation] = useState("");
   const [eCategory, setECategory] = useState<EventCategory>("other");
   const [eTagsText, setETagsText] = useState("");
+  const [eSubArea, setESubArea] = useState("");
+  const [eFeatured, setEFeatured] = useState(false);
+  const [areaOptions, setAreaOptions] = useState<string[]>([]);
   const [eStart, setEStart] = useState("");
   const [eEnd, setEEnd] = useState("");
   const [eTimezone, setETimezone] = useState(DEFAULT_TIMEZONE);
@@ -464,6 +468,13 @@ function EventPage() {
     setELocation(event.location ?? "");
     setECategory((event.category as EventCategory | null) ?? "other");
     setETagsText((event.tags ?? []).join(", "));
+    setESubArea((event as { sub_area?: string | null }).sub_area ?? "");
+    setEFeatured((event as { is_featured?: boolean }).is_featured === true);
+    // The area list belongs to the calendar; an event's existing area stays
+    // selectable even if it has since been removed from that list.
+    void getCoordinatorProfile()
+      .then((p) => setAreaOptions(p.coordinator_id === event.coordinator_id ? (p.sub_areas ?? []) : []))
+      .catch(() => setAreaOptions([]));
     setETimezone(eventTimezone);
     setEStart(instantToWallTimeInput(new Date(event.start_time), eventTimezone));
     setEEnd(instantToWallTimeInput(new Date(event.end_time), eventTimezone));
@@ -500,6 +511,8 @@ function EventPage() {
           start_time: startIso,
           end_time: endIso,
           timezone: eTimezone,
+          is_featured: eFeatured,
+          sub_area: eSubArea || null,
         },
       });
       const fresh = await getEvent({ data: { id } });
@@ -1048,6 +1061,32 @@ function EventPage() {
               <Label>Tags (comma separated)</Label>
               <Input value={eTagsText} onChange={(e) => setETagsText(e.target.value)} />
             </div>
+            {(areaOptions.length > 0 || eSubArea) && (
+              <div className="space-y-1">
+                <Label htmlFor="edit-sub-area">Area</Label>
+                <select
+                  id="edit-sub-area"
+                  value={eSubArea}
+                  onChange={(e) => setESubArea(e.target.value)}
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">No area</option>
+                  {[...new Set([...areaOptions, ...(eSubArea ? [eSubArea] : [])])].map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={eFeatured}
+                onChange={(e) => setEFeatured(e.target.checked)}
+              />
+              Feature this event on my calendar
+            </label>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditOpen(false)} disabled={eSaving}>

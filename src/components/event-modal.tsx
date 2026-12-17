@@ -60,6 +60,9 @@ export function EventModal({
   const [imageUrl, setImageUrl] = useState("");
   const [imageAlt, setImageAlt] = useState("");
   const [category, setCategory] = useState<EventCategory>("other");
+  const [areas, setAreas] = useState<string[]>([]);
+  const [subArea, setSubArea] = useState("");
+  const [featured, setFeatured] = useState(false);
   const [tagsText, setTagsText] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
@@ -92,6 +95,7 @@ export function EventModal({
       try {
         const profile = await getCoordinatorProfile();
         if (profile.timezone) tz = profile.timezone;
+        setAreas(profile.sub_areas ?? []);
       } catch {
         // Not signed in as a coordinator yet, or the profile fetch failed --
         // fall back to the platform default rather than blocking the modal.
@@ -235,6 +239,8 @@ export function EventModal({
             image_alt_text: imageAlt.trim() || null,
             timezone,
             visibility,
+            is_featured: featured,
+            sub_area: subArea || null,
           },
         });
         const assignments = Object.entries(selectedOrganizers).map(([organizer_id, role]) => ({
@@ -297,6 +303,8 @@ export function EventModal({
       setLat("");
       setLng("");
       setCategory("other");
+      setSubArea("");
+      setFeatured(false);
       setRepeat("none");
       setRepeatUntil("");
       setFormat("in_person");
@@ -421,6 +429,36 @@ export function EventModal({
               <Input id="tags" value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="outdoor, free" />
             </div>
           </div>
+          {repeat === "none" && (
+            <div className="grid grid-cols-2 gap-3">
+              {areas.length > 0 && (
+                <div>
+                  <Label htmlFor="sub-area">Area (optional)</Label>
+                  <select
+                    id="sub-area"
+                    value={subArea}
+                    onChange={(e) => setSubArea(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">No area</option>
+                    {areas.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                />
+                Feature this event on my calendar
+              </label>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="lat">Latitude (optional)</Label>

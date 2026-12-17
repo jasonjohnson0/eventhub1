@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { isPlatformHost, normalizeHost } from "@/lib/custom-domain";
+
+export type PageLayout = "classic" | "immersive";
 
 /** The public face of a coordinator. Deliberately excludes contact_email,
  *  setup state and anything else a visitor has no business seeing. */
@@ -20,7 +23,43 @@ export type PublicCoordinator = {
   /** Background behind the header, 1920x480 (4:1) recommended. Null means
    *  render the color-gradient header, same as before this existed. */
   header_image_url: string | null;
+  /** Opt-in presentation of /c/$slug. "classic" is what every calendar had
+   *  before layouts existed, and what any calendar that never chooses keeps. */
+  page_layout: PageLayout;
+  /** Short accent line shown above the name in the immersive layout. */
+  hero_tagline: string | null;
+  /** https link to a short looping video behind the immersive hero. */
+  hero_video_url: string | null;
+  /** Shows the newsletter sign-up on this calendar's page. Off by default. */
+  show_newsletter_signup: boolean;
+  /** Coordinator-defined areas/neighborhoods events can be tagged with. */
+  sub_areas: string[];
 };
+
+/** Fills in the presentation fields for rows that predate them (and for any
+ *  backend that has not applied the migration), so a missing column can only
+ *  ever mean "classic, nothing extra". */
+function toPublicCoordinator(row: Partial<PublicCoordinator> | undefined): PublicCoordinator | null {
+  if (!row || !row.coordinator_id || !row.slug) return null;
+  return {
+    coordinator_id: row.coordinator_id,
+    slug: row.slug,
+    company_name: row.company_name ?? null,
+    description: row.description ?? null,
+    logo_url: row.logo_url ?? null,
+    favicon_url: row.favicon_url ?? null,
+    primary_color: row.primary_color ?? "#f97316",
+    secondary_color: row.secondary_color ?? "#06b6d4",
+    show_nearby_events: row.show_nearby_events ?? true,
+    custom_css: row.custom_css ?? null,
+    header_image_url: row.header_image_url ?? null,
+    page_layout: row.page_layout === "immersive" ? "immersive" : "classic",
+    hero_tagline: row.hero_tagline ?? null,
+    hero_video_url: row.hero_video_url ?? null,
+    show_newsletter_signup: row.show_newsletter_signup === true,
+    sub_areas: Array.isArray(row.sub_areas) ? row.sub_areas : [],
+  };
+}
 
 // Same shape onboarding validates against, so a slug that can be claimed is a
 // slug that can be resolved.
@@ -60,7 +99,7 @@ export const getPublicCoordinator = createServerFn({ method: "GET" })
       console.error("getPublicCoordinator error", error);
       return null;
     }
-    return ((rows as PublicCoordinator[] | null) ?? [])[0] ?? null;
+    return toPublicCoordinator(((rows as Partial<PublicCoordinator>[] | null) ?? [])[0]);
   });
 
 export type PublicCoordinatorListing = {
@@ -104,6 +143,31 @@ export const getSiteCoordinator = createServerFn({ method: "GET" }).handler(
       console.error("getSiteCoordinator error", error);
       return null;
     }
-    return ((rows as PublicCoordinator[] | null) ?? [])[0] ?? null;
+    return toPublicCoordinator(((rows as Partial<PublicCoordinator>[] | null) ?? [])[0]);
+  },
+);
+
+/**
+ * The calendar this request's host name belongs to, when a coordinator has
+ * bound their own domain (coordinator_profiles.custom_domain) and that domain
+ * is connected to this deployment. Returns only the slug -- the home page
+ * uses it to send visitors to that calendar instead of the cross-calendar
+ * feed. Platform hosts never resolve, whatever a profile claims.
+ */
+export const getHostCoordinatorSlug = createServerFn({ method: "GET" }).handler(
+  async (): Promise<string | null> => {
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const host = normalizeHost(getRequestHeader("x-forwarded-host") ?? getRequestHeader("host"));
+    if (!host || isPlatformHost(host, process.env.PUBLIC_SITE_URL)) return null;
+    // biome-ignore lint/suspicious/noExplicitAny: RPC not in generated types yet
+    const { data, error } = await (supabase as any).rpc("get_coordinator_slug_by_domain", {
+      p_host: host,
+    });
+    if (error) {
+      console.error("getHostCoordinatorSlug error", error);
+      return null;
+    }
+    const slug = typeof data === "string" ? data : null;
+    return slug && slugSchema.safeParse({ slug }).success ? slug : null;
   },
 );

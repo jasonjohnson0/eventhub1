@@ -1,23 +1,15 @@
-# Roadmap — Deficiency list 2026-10-24
+# Roadmap — Jaco Today tenant brief (2026-12-17)
 
-## Follow-up requested October 25
-- [x] Diagnose and resolve the previously reported failing checks; full browser and unit suites pass.
-- [x] Refresh dashboard billing, sponsor statistics, and pending reviews on navigation.
-- [x] Verify signed-in dashboard and public event search; deliver an updated Claude report.
+EventHub is the platform; Jaco Today is one tenant. Platform pages stay untouched.
+Full report: docs/JACO-TODAY-BRIEF-2026-12-17.md
 
-- [x] P0-1: sign-in aliases redirect to /auth; verified.
-- [x] P0-2a: no 0,0 fallback; query/loading flow repaired. Hosted IP hint remains unverified locally.
-- [x] P0-2b: widening explanation, nearest results and submit CTA.
-- [x] P1-3: refresh dashboard panels; show loading instead of the previous page. Network latency still exists.
-- [x] P1-4: reset clears search/category/location.
-- [x] P1-5: public views use one filtered set; dashboard sidebar/map now upcoming and deployment-community scoped. Sidebar is not a public ZIP-filtered count.
-- [x] P1-6: keep unpinned events; best-effort geocode on approval; five prior published rows backfilled.
-- [x] P1-7: 25 → 50 → 100 miles → nationwide fallback.
-- [x] P1-8: workspace/event timezone display; timezone browser/unit checks pass.
-- [x] P2-9: existing Forgot password link verified; no live reset email sent.
-- [x] P2-10: mouse-only in-page date/time pickers; browser checks pass.
-- [x] P2-11: remove unsupported save-event promise.
-- [x] P2-12: public bare submission locked to Dothan community; shared scoped links preserved.
-- [x] P2-13: ZIP-first; town-only input prompts for state.
-- [x] Ops-14: reminder exists and refreshes; queue intentionally not auto-approved.
-- [x] Verify in browser; write report for Claude.
+- [x] 1. Jaco Today profile: colours, tagline, description, areas set.
+- [ ] 1b. Public name/address — waits on Jason's confirmation; logo and hero photo/video — wait on his files.
+- [x] 3. Custom domain: host -> calendar resolution built and checked.
+- [ ] 3b. Bind the real domain — waits on Jason naming it and connecting it in project settings.
+- [x] 5. Area tag on events + filter on the calendar page.
+- [x] 6. Featured flag on events.
+- [x] 7. Newsletter sign-up surfaced per calendar + post-RSVP nudge.
+- [ ] 7b. Confirmation email and weekly roundup sending do not exist yet — waits on Jason's go-ahead.
+- [x] 2. Opt-in immersive page layout; on for Jaco Today.
+- [x] 4. Event ingestion feasibility report (nothing built, by request).

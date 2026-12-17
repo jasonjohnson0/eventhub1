@@ -64,6 +64,13 @@
       "when": 1797521670082,
       "tag": "0008_restrict_sponsor_pricing_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797528961837,
+      "tag": "0009_calendar_page_layout_areas_featured_domain",
+      "breakpoints": true
     }
   ]
 }

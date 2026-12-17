@@ -85,6 +85,10 @@ export const createEvent = createServerFn({ method: "POST" })
         // /submit-event -- public submitters cannot hide an event from the
         // coordinator's own calendar (spec 04, F4).
         visibility: z.enum(["public", "unlisted", "private"]).default("public"),
+        // The coordinator's own highlight -- never a paid placement -- and an
+        // optional area from their own list.
+        is_featured: z.boolean().default(false),
+        sub_area: z.string().trim().max(60).optional().nullable(),
       })
       .parse(data),
   )
@@ -122,6 +126,8 @@ export const createEvent = createServerFn({ method: "POST" })
             data.event_format === "in_person" ? "none" : data.livestream_provider,
           timezone: data.timezone,
           visibility: data.visibility,
+          is_featured: data.is_featured,
+          sub_area: data.sub_area || null,
         } as any),
       })
       .select()
@@ -224,6 +230,14 @@ export const updateEvent = createServerFn({ method: "POST" })
         end_time: isoDate.optional(),
         timezone: ianaTimeZone.optional(),
         visibility: z.enum(["public", "unlisted", "private"]).optional(),
+        is_featured: z.boolean().optional(),
+        sub_area: z
+          .string()
+          .trim()
+          .max(60)
+          .optional()
+          .nullable()
+          .transform((v) => (v === "" ? null : v)),
       })
       .parse(data),
   )
@@ -305,7 +319,7 @@ export const getEvent = createServerFn({ method: "GET" })
     const { data: ev, error } = await (context.supabase as any)
       .from("events")
       .select(
-        "id, title, description, location, start_time, end_time, status, coordinator_id, created_at, category, tags, series_id, is_exception, max_capacity, has_waitlist, timezone, visibility",
+        "id, title, description, location, start_time, end_time, status, coordinator_id, created_at, category, tags, series_id, is_exception, max_capacity, has_waitlist, timezone, visibility, is_featured, sub_area",
       )
       .eq("id", data.id)
       .maybeSingle();

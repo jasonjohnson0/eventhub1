@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sanitizeCustomCss } from "@/lib/sanitize-css";
+import { cleanAreaList, parseCustomDomain } from "@/lib/custom-domain";
 
 export type CoordinatorProfile = {
   coordinator_id: string;
@@ -24,6 +25,12 @@ export type CoordinatorProfile = {
   header_image_url: string | null;
   slug: string | null;
   custom_domain: string | null;
+  /** Opt-in public page presentation -- see PublicCoordinator. */
+  page_layout: "classic" | "immersive";
+  hero_tagline: string | null;
+  hero_video_url: string | null;
+  show_newsletter_signup: boolean;
+  sub_areas: string[];
   email_provider: "lovable" | "sendgrid" | "postmark" | "mailgun" | "none";
   dns_records_acknowledged: boolean;
   /** Cross-promote other nearby organizers' events on this coordinator's own
@@ -74,6 +81,22 @@ const profileSchema = z.object({
   email_provider: z.enum(["lovable", "sendgrid", "postmark", "mailgun", "none"]).optional(),
   dns_records_acknowledged: z.boolean().optional(),
   show_nearby_events: z.boolean().optional(),
+  page_layout: z.enum(["classic", "immersive"]).optional(),
+  hero_tagline: z.string().trim().max(80, "Keep the tagline under 80 characters").optional().nullable(),
+  hero_video_url: z
+    .string()
+    .trim()
+    .max(1000)
+    .regex(/^https:\/\/\S+$/i, "Use an https:// link to a video file")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  show_newsletter_signup: z.boolean().optional(),
+  sub_areas: z
+    .array(z.string().max(120))
+    .max(200)
+    .optional()
+    .transform((v) => (v ? cleanAreaList(v) : v)),
   setup_step: z.number().int().min(1).max(7).optional(),
 });
 
@@ -115,6 +138,14 @@ export const saveCoordinatorProfile = createServerFn({ method: "POST" })
       if (v === undefined) continue;
       patch[k] = v === "" ? null : v;
     }
+    // A calendar's own domain decides where that host's visitors land, so it
+    // is stored as a bare host and can never be one of the platform's own.
+    if ("custom_domain" in patch) {
+      patch["custom_domain"] = parseCustomDomain(
+        patch["custom_domain"] as string | null,
+        process.env.PUBLIC_SITE_URL,
+      );
+    }
     if (Object.keys(patch).length === 0) {
       return (await getCoordinatorProfile()) as CoordinatorProfile;
     }
@@ -124,7 +155,13 @@ export const saveCoordinatorProfile = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) {
-      if (error.code === "23505") throw new Error("That address is already taken");
+      if (error.code === "23505") {
+        throw new Error(
+          String(error.message).includes("custom_domain")
+            ? "That domain is already connected to another calendar"
+            : "That address is already taken",
+        );
+      }
       throw new Error(error.message);
     }
     return row as CoordinatorProfile;

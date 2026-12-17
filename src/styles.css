@@ -19,6 +19,7 @@
  */
 
 @theme inline {
+  --font-script: "Kaushan Script", "Brush Script MT", cursive;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

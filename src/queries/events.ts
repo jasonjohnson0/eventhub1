@@ -20,6 +20,10 @@ export type CalendarEvent = {
   /** Spec 05 (timeline view)'s optional group-by-venue toggle. */
   venue_id: string | null;
   venue_name: string | null;
+  /** The coordinator's own highlight; unrelated to sponsored placements. */
+  is_featured?: boolean;
+  /** Area/neighborhood from the coordinator's own list. */
+  sub_area?: string | null;
 };
 
 export type EventFilters = {
@@ -77,7 +81,7 @@ export async function fetchEvents(filters: EventFilters = {}): Promise<CalendarE
   const limit = filters.limit ?? 300;
   let q = supabase
     .from("events")
-    .select(sel("id, title, description, location, start_time, end_time, category, timezone, venue_id"))
+    .select(sel("id, title, description, location, start_time, end_time, category, timezone, venue_id, is_featured, sub_area"))
     .eq("status", "approved")
     // Unlisted events are omitted from every listing surface (spec 04) --
     // this is the single shared query behind Month/Week/Day/List/Agenda/
@@ -104,6 +108,8 @@ export async function fetchEvents(filters: EventFilters = {}): Promise<CalendarE
     category: string | null;
     timezone: string | null;
     venue_id: string | null;
+    is_featured: boolean | null;
+    sub_area: string | null;
   };
   const { data: rows, error } = await q.returns<Row[]>();
   if (error) throw new Error(error.message);
@@ -115,6 +121,8 @@ export async function fetchEvents(filters: EventFilters = {}): Promise<CalendarE
   let out: CalendarEvent[] = base.map((r) => ({
     ...r,
     timezone: safeTimeZone(r.timezone),
+    is_featured: r.is_featured === true,
+    sub_area: r.sub_area ?? null,
     image_url: enriched.images.get(r.id) ?? null,
     going_count: enriched.counts.get(r.id) ?? 0,
     organizers: enriched.organizers.get(r.id) ?? [],
