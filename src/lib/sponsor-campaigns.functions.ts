@@ -63,7 +63,7 @@ async function requireAdmin(context: { supabase: Sb; userId: string }) {
 }
 
 async function loadPricing(sb: Sb): Promise<PricingRow[]> {
-  const { data, error } = await sb.from("sponsor_pricing").select("scope, unit_cents, period, unit");
+  const { data, error } = await sb.rpc("get_public_sponsor_pricing");
   if (error) throw new Error(error.message);
   return (data ?? []) as PricingRow[];
 }

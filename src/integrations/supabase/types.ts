@@ -2768,6 +2768,15 @@ export type Database = {
           slot_type: Database["public"]["Enums"]["slot_type"]
         }[]
       }
+      get_public_sponsor_pricing: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          period: string
+          scope: Database["public"]["Enums"]["sponsor_scope"]
+          unit: string
+          unit_cents: number
+        }[]
+      }
       get_public_sponsors: {
         Args: { p_event_id: string }
         Returns: {
