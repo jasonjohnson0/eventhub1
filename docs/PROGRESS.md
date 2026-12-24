@@ -1,0 +1,120 @@
+# EventHub — Progress / Handoff Log
+
+Running log. **Newest entry first; never delete older entries.** Each entry is a
+dated snapshot checked against the code, the shared database and the live site
+at that time. Feature-by-feature status lives in `docs/ROADMAP.md`; this file
+records where the project stands, what is unproven, and what to do next.
+No passwords, keys or tokens belong in this file.
+
+How to add an entry: copy the headings of the latest entry, re-check each claim
+(cite a file, query or URL), and mark anything you could not check `UNVERIFIED`.
+
+---
+
+## 2026-12-24 — Handoff snapshot (documentation only)
+
+Scope: compared `docs/ROADMAP.md`, `roadmap.md` and
+`docs/JACO-TODAY-BRIEF-2026-12-17.md` with the code at commit `a2803cb`, the
+shared Lovable Cloud database (read-only queries) and `https://www.dothantoday.com`.
+No code, schema, data or publish changes were made in this pass.
+
+### Deployment status
+
+| Thing | Status | Evidence |
+|---|---|---|
+| Live site | Up at `https://www.dothantoday.com` (apex redirects to www). Last publish: 2026-10-25. | `/c/jaco-today`, `/advertise`, `/robots.txt`, `/sitemap.xml` all HTTP 200 on 2026-12-24 |
+| Code since last publish | **Not published.** Commits `80f9cc4` (sponsor pricing lookup) and `a2803cb` (immersive layout, areas, featured, newsletter block, domain landing) are preview-only. | Live `/c/jaco-today` HTML has no script-font hero and no newsletter block; the dev server has both |
+| Database | One instance serves preview and live, so every migration through `0009` and the Jaco Today profile data are **already live** even though the matching code is not. | `drizzle/migrations/0000`–`0009`; profile query: `jaco-today` = `immersive` |
+| Risk from that gap | Live code still reads `sponsor_pricing` directly, which was restricted to admins on 2026-12-17. Whether `/advertise` prices and sponsor sign-up still work on the live site is **UNVERIFIED** (page returns 200; prices load client-side). Publishing closes the gap. | `supabase/migrations/20261217153500_restrict_sponsor_pricing_rls.sql`, `src/lib/sponsor-campaigns.functions.ts` (`loadPricing`) |
+| Separate production database | If one exists outside this project, 61 files in `supabase/migrations/` must be applied by hand (newest two are dated 2026-12-17). Whether such a database exists is **UNVERIFIED**. | `supabase/migrations/` |
+| Hosting leftovers | `vercel.json` and `docs/DEPLOY_VERCEL.md` describe a retired Vercel deployment. | `.lovable/CLAUDE-HANDOFF.md` §0 says Vercel is retired |
+
+### Completed (code present and exercised)
+
+- **Tenant separation.** No source file branches on a calendar slug (`rg "jaco|dothan-weekend" src` → no matches). Tenant looks are opt-in profile fields read through `get_public_coordinator_profile`. `AGENTS.md` records both rules. Another calendar was checked unchanged after the Jaco work (`tests/browser/coordinator-page.mjs` passes).
+- **Jaco Today calendar.** Slug `jaco-today`, name confirmed by Jason. Olive `#56633a` / clay `#a4491f` (white text 6.5:1 and 5.9:1), tagline, description, 10 towns as areas, immersive layout, newsletter block on. 53 approved events; 14 carry a town tag. `src/lib/contrast.ts`, `tests/unit/contrast.mjs`.
+- **Opt-in immersive layout, areas, featured strip, newsletter block.** `src/components/calendar-immersive-hero.tsx`, `src/components/newsletter-signup.tsx`, `src/routes/c.$slug.tsx`, `src/components/branding-settings.tsx`, `src/components/event-modal.tsx`. Browser-checked on the dev server (desktop and 390px).
+- **Sponsorship campaigns** (event / calendars / network / area) with Local and Network-wide calendar settings. `src/lib/sponsor-campaigns.functions.ts`, `drizzle/migrations/0001`–`0002`, `tests/browser/feed-ad-policy.mjs`.
+- **Social feed + script-free embed feed.** `src/components/social-feed.tsx`, `src/routes/api/embed.$slug.ts`, `docs/SOCIAL_FEED.md`.
+- **Bulk import (CSV / iCal).** `src/lib/event-import.ts`, `src/routes/_authenticated/coordinator.import.tsx`, `docs/IMPORT_EVENTS.md`. CSV preview exercised only (see Unverified).
+- **Location search** without PostGIS (plain distance over stored coordinates), server-side ZIP lookup. `src/lib/geocode.functions.ts`, `supabase/migrations/20261025122500_remove_postgis_use_plain_distance.sql`.
+- **Security fixes.** Open `spatial_ref_sys` removed, event-photo reads owner-only, sponsor pricing table admin-only with a public four-tier lookup.
+- **SEO basics.** `src/routes/sitemap[.]xml.ts` (static pages, live calendars, upcoming events), `src/routes/robots[.]txt.ts`, canonical on `/c/$slug` and `/events/$id`, per-calendar title `"<name> — Events"`.
+- **Embed + WordPress plugin.** `/api/embed/jaco-today` returns 200; shortcode `[eventhub_calendar slug="jaco-today"]`; `wordpress-plugin/`, `public/downloads/eventhub-calendar.zip`.
+
+### Partial
+
+| Area | What exists | What is missing |
+|---|---|---|
+| Custom domains | `/` resolves a bound host to its calendar (`getHostCoordinatorSlug` in `src/lib/coordinator.functions.ts`, `src/routes/index.tsx`, `src/lib/custom-domain.ts`, unit-tested). Proven only with a stand-in host header. | No calendar has a domain bound (all `custom_domain` empty). The address bar shows `/c/<slug>` after landing; canonical, share links, sitemap and emails still use the platform address. Not live until published. |
+| Dothan vs Jaco addresses | dothantoday.com is the only public address and is the platform home (`/` → `/events`). `DEFAULT_COORDINATOR_SLUG` locks public submissions to one calendar. | Jaco Today has no address of its own; Jason has not named one. Submissions on the shared address go to the default calendar, not Jaco Today. |
+| Jaco Today branding | Colours, tagline, layout. | No logo, no hero photo or video (profile has none). |
+| Newsletter | Sign-up form per calendar, post-RSVP link, consent stored in `marketing_consent` (0 rows). | No confirmation email (`src/lib/marketing.functions.ts:54` still says it will be added); no roundup sender anywhere; `/marketing/subscribe` still shows a "Dev preview" note. |
+| Email | Mailer, templates, send log, reminder endpoint exist (`src/lib/platform-mailer.server.ts`, `src/routes/api/cron.email-reminders.ts`). | `platform_config.email_configured` is **false**, so invitations, announcements and reminders do not send. The reminder schedule is defined only in the retired `vercel.json`; nothing schedules it on the current host. Sign-in emails use the default shared sender and a reset did not reach an omegatechllc.com inbox on 2026-11-07; no sender domain is set up. |
+| Areas | Tag on events, filter on the calendar page. | Not on the public Submit Event form or the bulk importer; 39 Jaco events untagged. |
+| Featured | Flag + strip (max 3). | No event is featured on any calendar. |
+| Map pins | Five Marianna events pinned by hand. | 81 approved events have no map pin, so they are absent from "near me" results. Approval now looks up an address, but imported/scraped events were not backfilled. |
+| Ticketing vs subscriptions | Two separate money flows on one webhook: ticket purchases (`src/lib/monetization.functions.ts`) and coordinator plans (`src/lib/annual-plan.functions.ts`), plus sponsor campaigns (`src/routes/api/stripe.webhook.ts`). A payment key is stored. | 0 sponsor campaigns exist. No end-to-end payment of any of the three kinds has been run in this project (see Unverified). Stale placeholders remain: "Sponsorship checkout ships in Phase 1b" (`src/routes/_authenticated/calendar.tsx:445`), "Share would open … wiring in Phase 1b" (`events.$id.manage.tsx:458`), "Top-sponsor rankings appear once payments start flowing" (`admin.sponsorship.tsx:63`). |
+| `docs/ROADMAP.md` | Accurate for what it lists. | "Last verified 2026-09-27". No rows for sponsorship campaigns, social feed ad settings, bulk import, location search changes, immersive layout, areas, featured, domain landing. Still cites Vercel Cron for reminders and says reminders "actually email now", which is not true while email is unconfigured. |
+| Event photos | Bucket is private with owner-only reads. | Public pages build public links to those photos, so uploaded photos do not show to visitors. |
+
+### Incomplete (not built)
+
+- Automated event ingestion of any kind (scheduled feed pulls, Facebook). The Jaco events were a one-time manual copy on 2026-12-17 with no refresh.
+- Newsletter confirmation email and weekly roundup.
+- A tenant's own address as the canonical one (links, sitemap, emails per tenant).
+- Embed support for the immersive layout, areas and featured strip (`src/routes/api/embed.$slug.ts` has none; embed stays classic by design).
+- Everything under "Not built" in `docs/ROADMAP.md` (two-way calendar sync, outbound webhooks, SMS, promo codes, guest checkout, per-coordinator payouts).
+
+### Proposed (discussed, not started)
+
+1. Scheduled pulls of calendar feeds into the pending review queue (no third-party approval needed).
+2. "Connect your Facebook Page" for a Page's own admin, posts becoming pending submissions — needs Meta app review and business verification; cost unconfirmed. Signing in to Facebook with Jason's own login was declined.
+3. A sender domain for sign-in and platform email.
+4. Tagging the 39 Jaco events listed only as "Jackson County, FL".
+
+### Unverified
+
+- Live `/advertise` prices and sponsor sign-up since the 2026-12-17 pricing restriction (see Deployment).
+- Signed-in screens for the new settings: Page layout, domain and area cards, the area/featured fields in the event editor, the post-RSVP newsletter link, the video hero.
+- Bulk import: saving rows and both iCal paths in the app.
+- Real payments: ticket purchase, coordinator plan, sponsor campaign; real sponsor impressions/clicks (tests use a mock backend).
+- Visitor location detection on the live host.
+- Database test suites (`tests/db/*.py`, incl. `calendar-ad-flags.py`) — never run here; the local database helper will not start in this environment.
+- Full browser suite in one run (exceeded its time limit on 2026-10-25; individual suites pass).
+- Local Database Reconstruction Kit (five SQL files in the user's Files) — never executed against a real server.
+- Deep security scan — not run. One known open finding: public read of the ZIP code list (left as is by request).
+- Two approximate map pins (Carpenters Table, Lafayette Landing).
+- Apple sign-in — button exists in `src/routes/auth.tsx`; provider setup not checked.
+
+### Blockers (need Jason)
+
+1. Go-ahead to publish (clears the code/database gap above).
+2. The web address for Jaco Today, then connecting it in project settings.
+3. Jaco Today logo and hero photo or video.
+4. Decision on email: set up a sender domain and turn platform email on.
+5. 38 pending submissions awaiting review.
+6. Whether a separate production database exists that needs the migrations.
+
+### Next steps, in priority order
+
+1. Publish, then re-check `/advertise`, sponsor sign-up and `/c/jaco-today` on the live site.
+2. Set up email sending (sender domain, platform email on, a schedule for reminders on the current host) and confirm a password reset arrives.
+3. Bind the Jaco Today address once named; decide whether it should also be the canonical/share address.
+4. Sign in and walk through the unverified settings and event-editor fields; add logo and hero media.
+5. Fix public display of event photos.
+6. Backfill map pins and area tags for imported events; add the area field to Submit Event and the importer.
+7. Newsletter confirmation email, then the roundup.
+8. Scheduled feed pulls into the review queue.
+9. Run one real payment of each kind in test mode; run the deep security scan.
+10. Bring `docs/ROADMAP.md` up to date; remove the Vercel leftovers and stale "Phase 1b" placeholders.
+
+### Test status
+
+- Unit: `tests/unit/*.mjs` (15 files) — `contrast` and `custom-domain` passed 2026-12-17.
+- Browser (mock backend): `tests/browser/*.mjs` (27 files) — `coordinator-page` passed 2026-12-17, `feed-ad-policy` passed when written; others last run 2026-10-25 with mixed filtered results, later fixed for the dashboard.
+- Database: `tests/db/*.py` (19 files) — not run.
+
+### Reference documents
+
+`docs/ROADMAP.md`, `docs/JACO-TODAY-BRIEF-2026-12-17.md`, `docs/DEFICIENCY-FOLLOWUP-2026-10-25.md`, `docs/SOCIAL_FEED.md`, `docs/IMPORT_EVENTS.md`, `docs/EMBED_ARCHITECTURE.md`, `.lovable/CLAUDE-HANDOFF.md`, `roadmap.md`, `AGENTS.md`.
