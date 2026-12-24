@@ -1,3 +1,5 @@
+import { EventImage } from "@/components/event-image";
+import { eventImageAlt } from "@/lib/event-image";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { CampaignAds } from "@/components/campaign-ads";
 import { useEffect, useMemo, useState } from "react";
@@ -409,9 +411,11 @@ function CoordinatorCalendar() {
                   data-testid="featured-event"
                   className="overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-slate-400 hover:shadow-sm"
                 >
-                  {e.image_url && (
-                    <img src={e.image_url} alt="" loading="lazy" className="aspect-video w-full object-cover" />
-                  )}
+                  <EventImage
+                    src={e.image_url}
+                    alt={eventImageAlt(e.image_alt, e.title)}
+                    className="aspect-video w-full object-cover"
+                  />
                   <div className="p-4" style={{ borderTop: `4px solid ${brand}` }}>
                     <p className="text-base font-bold text-slate-900">{e.title}</p>
                     <p className="mt-1 text-sm text-slate-600">

@@ -44,7 +44,32 @@ export type EventSubmission = {
   reviewed_at: string | null;
   notes: string | null;
   created_event_id: string | null;
+  /** Short-lived address for the reviewer to preview an uploaded image
+   *  before the event is public. Only set by listSubmissions. */
+  image_preview_url?: string | null;
 };
+
+/** Signs uploaded submission images for the reviewer. Called only with rows
+ *  the caller's own access rules already returned, so it widens nothing. */
+async function withImagePreviews(rows: EventSubmission[]): Promise<EventSubmission[]> {
+  const { eventPhotoPath } = await import("@/lib/event-image");
+  const paths = new Map<string, string>();
+  for (const r of rows) {
+    const path = eventPhotoPath(r.event_data?.image_url);
+    if (path) paths.set(r.id, path);
+  }
+  if (paths.size === 0) return rows;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.storage
+    .from("event-photos")
+    .createSignedUrls([...new Set(paths.values())], 3600);
+  const signed = new Map<string, string>();
+  for (const s of data ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
+  return rows.map((r) => ({
+    ...r,
+    image_preview_url: signed.get(paths.get(r.id) ?? "") ?? null,
+  }));
+}
 
 /** Public — anyone can propose an event; lands in the coordinator queue. */
 export const submitEvent = createServerFn({ method: "POST" })
@@ -140,7 +165,7 @@ export const listSubmissions = createServerFn({ method: "POST" })
     if (data.status !== "all") q = q.eq("status", data.status);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return (rows ?? []) as EventSubmission[];
+    return withImagePreviews((rows ?? []) as EventSubmission[]);
   });
 
 export const listPendingSubmissions = createServerFn({ method: "GET" })

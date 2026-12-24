@@ -1,3 +1,4 @@
+import { EventImage } from "@/components/event-image";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -135,11 +136,16 @@ function SubmissionsPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {ed.image_url ? (
-                  <img
-                    src={ed.image_url}
-                    alt={`Submitted image for ${ed.title}`}
+                  <EventImage
+                    src={s.image_preview_url ?? ed.image_url}
+                    signed={!!s.image_preview_url}
+                    alt={ed.image_alt?.trim() || `Submitted image for ${ed.title}`}
                     className="h-36 w-full rounded object-cover"
-                    loading="lazy"
+                    fallback={
+                      <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">
+                        The submitted image could not be loaded.
+                      </p>
+                    }
                   />
                 ) : null}
                 {ed.description ? (

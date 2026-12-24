@@ -258,6 +258,51 @@ let nextEventId = 1;
 let nextVenueId = 1;
 let nextTicketId = 1;
 
+// ---- event photos -----------------------------------------------------------
+// Uploaded photos live in a private bucket and are stored as public-style
+// addresses (exactly what the app writes). Which event each is attached to is
+// what /api/public/event-photo decides on.
+const photoUrl = (path) => `http://127.0.0.1:${PORT}/storage/v1/object/public/event-photos/${path}`;
+const PHOTO_DRAFT_EVENT = 'dddddddd-aaaa-4aaa-8aaa-000000000001';
+const PHOTO_PRIVATE_EVENT = 'dddddddd-aaaa-4aaa-8aaa-000000000002';
+// Looked up by id only (never listed), so no other suite sees them.
+const PHOTO_ONLY_EVENTS = [
+  { id: PHOTO_DRAFT_EVENT, coordinator_id: COORD, title: 'Unreviewed Draft', status: 'draft', visibility: 'public' },
+  { id: PHOTO_PRIVATE_EVENT, coordinator_id: COORD, title: 'Private Dinner', status: 'approved', visibility: 'private' },
+];
+const EVENT_DETAILS = [
+  // Uploaded cover on an approved public event, with the coordinator's own alt text.
+  { event_id: 'e1', landscape_image_url: photoUrl('covers/harvest.png'), portrait_image_url: null, metadata: { image_alt_text: 'A marching band on Main Street' } },
+  { event_id: 'aaaaaaaa-1111-4111-8111-111111111111', landscape_image_url: photoUrl('covers/harvest.png'), portrait_image_url: null, metadata: { image_alt_text: 'A marching band on Main Street' } },
+  // An outside image that does not load: the card must fall back, not break.
+  { event_id: 'e2', landscape_image_url: 'https://images.invalid/gone.jpg', portrait_image_url: null, metadata: {} },
+  // Not https: never rendered.
+  { event_id: 'e3', landscape_image_url: 'http://insecure.example/a.jpg', portrait_image_url: null, metadata: {} },
+  { event_id: PHOTO_DRAFT_EVENT, landscape_image_url: photoUrl('covers/draft.png'), portrait_image_url: null, metadata: {} },
+  { event_id: PHOTO_PRIVATE_EVENT, landscape_image_url: photoUrl('covers/private.png'), portrait_image_url: null, metadata: {} },
+];
+const EVENT_PHOTOS = [
+  { id: 'ph-1', event_id: 'aaaaaaaa-1111-4111-8111-111111111111', photo_url: photoUrl('gallery/parade.png'), caption: 'The parade route', created_at: '2026-01-01T00:00:00Z' },
+];
+const STORED_OBJECTS = new Set(['covers/harvest.png', 'covers/draft.png', 'covers/private.png', 'gallery/parade.png', 'submissions/pending.png']);
+// 1x1 PNG.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+export const SIGN_LOG = [];
+
+function parseIn(search, field) {
+  const v = new URLSearchParams(search).get(field);
+  const m = v ? /^in\.\((.*)\)$/.exec(v) : null;
+  return m ? m[1].split(',').map((x) => x.replace(/^"|"$/g, '')).filter(Boolean) : null;
+}
+function parseLike(search, field) {
+  const v = new URLSearchParams(search).get(field);
+  const m = v ? /^like\.(.*)$/.exec(v) : null;
+  if (!m) return null;
+  // PostgREST accepts * as well as % for the wildcard.
+  const rx = m[1].split(/[%*]/).map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/_/g, '.')).join('.*');
+  return new RegExp(`^${rx}$`);
+}
+
 function parseEq(search, field) {
   const v = new URLSearchParams(search).get(field);
   if (!v) return null;
@@ -665,7 +710,65 @@ function handle(req, res) {
     for (let i = EVENTS.length - 1; i >= 0; i--) if (EVENTS[i].__private) EVENTS.splice(i, 1);
     return send([]);
   }
+  // ---- storage: signed addresses for the private event-photos bucket ---------
+  if (path.startsWith('/storage/v1/object/sign/event-photos')) {
+    const one = path.slice('/storage/v1/object/sign/event-photos/'.length);
+    if (req.method === 'POST' && one && path !== '/storage/v1/object/sign/event-photos') {
+      const who = rlsIdentity();
+      if (!who.service) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end('{"message":"forbidden"}'); }
+      if (!STORED_OBJECTS.has(one)) { res.writeHead(404, { 'content-type': 'application/json' }); return res.end('{"message":"Object not found"}'); }
+      SIGN_LOG.push(one);
+      return send({ signedURL: `/object/sign/event-photos/${one}?token=test-signed` });
+    }
+    if (req.method === 'POST') {
+      let body = {};
+      try { body = JSON.parse(req.__body || '{}'); } catch {}
+      return send((body.paths ?? []).map((p) => (STORED_OBJECTS.has(p)
+        ? { path: p, signedURL: `/object/sign/event-photos/${p}?token=test-signed`, error: null }
+        : { path: p, signedURL: null, error: 'Object not found' })));
+    }
+    if (url.searchParams.get('token') === 'test-signed' && STORED_OBJECTS.has(one)) {
+      res.writeHead(200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' });
+      return res.end(PIXEL);
+    }
+    res.writeHead(400); return res.end();
+  }
+  // The bucket is private: the public-style address never serves a file.
+  if (path.startsWith('/storage/v1/object/public/event-photos/')) {
+    res.writeHead(400, { 'content-type': 'application/json' });
+    return res.end('{"error":"Bucket not found"}');
+  }
+  if (path === '/__sign_log') return send(SIGN_LOG);
+
+  if (path === '/rest/v1/event_details' && req.method === 'GET') {
+    const ids = parseIn(url.search, 'event_id');
+    const one = parseEq(url.search, 'event_id');
+    const land = parseLike(url.search, 'landscape_image_url');
+    const port = parseLike(url.search, 'portrait_image_url');
+    const who = rlsIdentity();
+    let rows = EVENT_DETAILS;
+    // Same rule as "Public reads details of approved events".
+    if (!who.service) rows = rows.filter((d) => !PHOTO_ONLY_EVENTS.some((e) => e.id === d.event_id && e.status !== 'approved'));
+    if (ids) rows = rows.filter((d) => ids.includes(d.event_id));
+    if (one) rows = rows.filter((d) => d.event_id === one);
+    if (land) rows = rows.filter((d) => d.landscape_image_url && land.test(d.landscape_image_url));
+    if (port) rows = rows.filter((d) => d.portrait_image_url && port.test(d.portrait_image_url));
+    return send(wantsObject ? (rows[0] ?? null) : rows);
+  }
+  if (path === '/rest/v1/event_photos' && req.method === 'GET') {
+    const one = parseEq(url.search, 'event_id');
+    const like = parseLike(url.search, 'photo_url');
+    let rows = EVENT_PHOTOS;
+    if (one) rows = rows.filter((d) => d.event_id === one);
+    if (like) rows = rows.filter((d) => like.test(d.photo_url));
+    return send(rows);
+  }
+
   if (path === '/rest/v1/events') {
+    const idIn = parseIn(url.search, 'id');
+    if (idIn && req.method === 'GET') {
+      return send([...EVENTS, ...PHOTO_ONLY_EVENTS].filter((e) => idIn.includes(e.id)));
+    }
     const coordinator = parseEq(url.search, 'coordinator_id');
     const id = parseEq(url.search, 'id');
     // updateEvent() PATCHes by id. Applying onto the matched fixture in

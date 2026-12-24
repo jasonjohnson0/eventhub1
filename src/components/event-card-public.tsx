@@ -3,6 +3,8 @@ import { Calendar, MapPin, Users, ArrowRight } from "lucide-react";
 import { categoryClasses, categoryLabel } from "@/lib/categories";
 import { fmtTime } from "@/queries/events";
 import { TzBadge } from "@/components/tz-badge";
+import { EventImage } from "@/components/event-image";
+import { eventImageAlt } from "@/lib/event-image";
 
 export type PublicEvent = {
   id: string;
@@ -12,6 +14,7 @@ export type PublicEvent = {
   start_time: string;
   category: string | null;
   image_url: string | null;
+  image_alt?: string | null;
   going_count: number;
   event_format?: string | null;
   timezone?: string | null;
@@ -81,19 +84,20 @@ export function EventCardPublic({
     >
       {/* Image / gradient */}
       <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${gradient}`}>
-        {event.image_url ? (
-          <img
-            src={event.image_url}
-            alt={event.title}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-7xl drop-shadow-lg">
-            {emoji}
-          </div>
-        )}
+        <EventImage
+          src={event.image_url}
+          alt={eventImageAlt(event.image_alt, event.title)}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+          fallback={
+            <div
+              data-event-image-fallback=""
+              aria-hidden="true"
+              className="flex h-full w-full items-center justify-center text-7xl drop-shadow-lg"
+            >
+              {emoji}
+            </div>
+          }
+        />
         {trending && (
           <div className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-rose-600 shadow-md">
             🔥 Trending

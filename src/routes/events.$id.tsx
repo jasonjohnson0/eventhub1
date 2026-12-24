@@ -1,3 +1,5 @@
+import { EventImage } from "@/components/event-image";
+import { eventImageAlt } from "@/lib/event-image";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CampaignAds } from "@/components/campaign-ads";
 import { useCallback, useEffect, useState } from "react";
@@ -685,9 +687,17 @@ function PublicEventDetail() {
         <div className="overflow-hidden rounded-3xl bg-white shadow-[0_20px_60px_-20px_rgba(0,0,0,0.2)]">
           <div className="relative h-72 bg-gradient-to-br from-fuchsia-400 via-pink-400 to-amber-300 md:h-96">
             {image ? (
-              <img src={image} alt={imageAlt ?? event.title} className="h-full w-full object-cover" />
+              <EventImage
+                src={image}
+                alt={eventImageAlt(imageAlt, event.title)}
+                priority
+                className="h-full w-full object-cover"
+                fallback={
+                  <div data-event-image-fallback="" aria-hidden="true" className="flex h-full w-full items-center justify-center text-9xl">🎉</div>
+                }
+              />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-9xl">🎉</div>
+              <div data-event-image-fallback="" aria-hidden="true" className="flex h-full w-full items-center justify-center text-9xl">🎉</div>
             )}
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent p-6">
               <span
@@ -1094,12 +1104,16 @@ function PublicEventDetail() {
           <section className="mt-10">
             <h2 className="mb-4 text-xl font-bold text-slate-900">📸 Event gallery</h2>
             <div className="relative overflow-hidden rounded-3xl bg-slate-900">
-              <img
+              <EventImage
+                key={photos[photoIdx].id}
                 src={photos[photoIdx].photo_url}
-                alt={photos[photoIdx].caption ?? "Event photo"}
-                loading="lazy"
-                decoding="async"
+                alt={photos[photoIdx].caption ?? `Photo from ${event.title}`}
                 className="h-96 w-full object-cover"
+                fallback={
+                  <div className="flex h-96 w-full items-center justify-center text-sm text-white/70">
+                    This photo is unavailable
+                  </div>
+                }
               />
               {photos[photoIdx].caption && (
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-sm text-white">

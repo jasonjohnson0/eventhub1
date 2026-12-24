@@ -1,3 +1,4 @@
+import { resolveEventImage } from "@/lib/event-image";
 import { createFileRoute } from "@tanstack/react-router";
 import { getPublicCoordinator } from "@/lib/coordinator.functions";
 import {
@@ -330,7 +331,7 @@ function renderFeed(events: CalendarEvent[], sponsors: Sponsor[], appUrl: string
   for (let index = 0; index < shown.length; index++) {
     const event = shown[index];
     if (!event) continue;
-    const image = safeHttps(event.image_url);
+    const image = resolveEventImage(event.image_url, appUrl);
     const date = fmtDay(new Date(event.start_time), event.timezone);
     const multi = occupiesDates(event).length > 1;
     const when = multi

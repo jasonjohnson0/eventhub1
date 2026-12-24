@@ -106,7 +106,7 @@ function applyFrameProtection(request: Request, response: Response): Response {
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
+      `img-src 'self' data: blob: https:${testConnection}`,
       "font-src 'self' data:",
       // The public calendar spins up a blob: worker (verified against a
       // real browser load of /events) -- script-src's fallback for

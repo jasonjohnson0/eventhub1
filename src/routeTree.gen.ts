@@ -82,6 +82,7 @@ import { Route as AuthenticatedEventsIdCheckinMobileRouteImport } from './routes
 import { Route as AuthenticatedEventsIdManageRouteImport } from './routes/_authenticated/events.$id.manage'
 import { Route as ApiAdCSlotIdRouteImport } from './routes/api/ad.c.$slotId'
 import { Route as ApiAdISlotIdRouteImport } from './routes/api/ad.i.$slotId'
+import { Route as ApiPublicEventPhotoSplatRouteImport } from './routes/api/public/event-photo.$'
 import { Route as ApiPublicIcalTokenRouteImport } from './routes/api/public/ical.$token'
 import { Route as ApiV1EventsIdRouteImport } from './routes/api/v1/events.$id'
 import { Route as ApiV1VenuesIdRouteImport } from './routes/api/v1/venues.$id'
@@ -474,6 +475,12 @@ const ApiAdISlotIdRoute = ApiAdISlotIdRouteImport.update({
   path: '/api/ad/i/$slotId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEventPhotoSplatRoute =
+  ApiPublicEventPhotoSplatRouteImport.update({
+    id: '/api/public/event-photo/$',
+    path: '/api/public/event-photo/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicIcalTokenRoute = ApiPublicIcalTokenRouteImport.update({
   id: '/api/public/ical/$token',
   path: '/api/public/ical/$token',
@@ -584,6 +591,7 @@ export interface FileRoutesByFullPath {
   '/events/$id/manage': typeof AuthenticatedEventsIdManageRoute
   '/api/ad/c/$slotId': typeof ApiAdCSlotIdRoute
   '/api/ad/i/$slotId': typeof ApiAdISlotIdRoute
+  '/api/public/event-photo/$': typeof ApiPublicEventPhotoSplatRoute
   '/api/public/ical/$token': typeof ApiPublicIcalTokenRoute
   '/api/v1/events/$id': typeof ApiV1EventsIdRouteWithChildren
   '/api/v1/venues/$id': typeof ApiV1VenuesIdRoute
@@ -664,6 +672,7 @@ export interface FileRoutesByTo {
   '/events/$id/manage': typeof AuthenticatedEventsIdManageRoute
   '/api/ad/c/$slotId': typeof ApiAdCSlotIdRoute
   '/api/ad/i/$slotId': typeof ApiAdISlotIdRoute
+  '/api/public/event-photo/$': typeof ApiPublicEventPhotoSplatRoute
   '/api/public/ical/$token': typeof ApiPublicIcalTokenRoute
   '/api/v1/events/$id': typeof ApiV1EventsIdRouteWithChildren
   '/api/v1/venues/$id': typeof ApiV1VenuesIdRoute
@@ -747,6 +756,7 @@ export interface FileRoutesById {
   '/_authenticated/events/$id/manage': typeof AuthenticatedEventsIdManageRoute
   '/api/ad/c/$slotId': typeof ApiAdCSlotIdRoute
   '/api/ad/i/$slotId': typeof ApiAdISlotIdRoute
+  '/api/public/event-photo/$': typeof ApiPublicEventPhotoSplatRoute
   '/api/public/ical/$token': typeof ApiPublicIcalTokenRoute
   '/api/v1/events/$id': typeof ApiV1EventsIdRouteWithChildren
   '/api/v1/venues/$id': typeof ApiV1VenuesIdRoute
@@ -830,6 +840,7 @@ export interface FileRouteTypes {
     | '/events/$id/manage'
     | '/api/ad/c/$slotId'
     | '/api/ad/i/$slotId'
+    | '/api/public/event-photo/$'
     | '/api/public/ical/$token'
     | '/api/v1/events/$id'
     | '/api/v1/venues/$id'
@@ -910,6 +921,7 @@ export interface FileRouteTypes {
     | '/events/$id/manage'
     | '/api/ad/c/$slotId'
     | '/api/ad/i/$slotId'
+    | '/api/public/event-photo/$'
     | '/api/public/ical/$token'
     | '/api/v1/events/$id'
     | '/api/v1/venues/$id'
@@ -992,6 +1004,7 @@ export interface FileRouteTypes {
     | '/_authenticated/events/$id/manage'
     | '/api/ad/c/$slotId'
     | '/api/ad/i/$slotId'
+    | '/api/public/event-photo/$'
     | '/api/public/ical/$token'
     | '/api/v1/events/$id'
     | '/api/v1/venues/$id'
@@ -1042,6 +1055,7 @@ export interface RootRouteChildren {
   ApiV1IndexRoute: typeof ApiV1IndexRoute
   ApiAdCSlotIdRoute: typeof ApiAdCSlotIdRoute
   ApiAdISlotIdRoute: typeof ApiAdISlotIdRoute
+  ApiPublicEventPhotoSplatRoute: typeof ApiPublicEventPhotoSplatRoute
   ApiPublicIcalTokenRoute: typeof ApiPublicIcalTokenRoute
   CSlugPIdRoute: typeof CSlugPIdRoute
 }
@@ -1559,6 +1573,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdISlotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/event-photo/$': {
+      id: '/api/public/event-photo/$'
+      path: '/api/public/event-photo/$'
+      fullPath: '/api/public/event-photo/$'
+      preLoaderRoute: typeof ApiPublicEventPhotoSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ical/$token': {
       id: '/api/public/ical/$token'
       path: '/api/public/ical/$token'
@@ -1811,6 +1832,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1IndexRoute: ApiV1IndexRoute,
   ApiAdCSlotIdRoute: ApiAdCSlotIdRoute,
   ApiAdISlotIdRoute: ApiAdISlotIdRoute,
+  ApiPublicEventPhotoSplatRoute: ApiPublicEventPhotoSplatRoute,
   ApiPublicIcalTokenRoute: ApiPublicIcalTokenRoute,
   CSlugPIdRoute: CSlugPIdRoute,
 }

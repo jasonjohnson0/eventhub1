@@ -109,6 +109,7 @@ function SubmitEventPage() {
     hp: "",
   });
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -122,6 +123,12 @@ function SubmitEventPage() {
       if (error) throw error;
       const { data } = supabase.storage.from("event-photos").getPublicUrl(path);
       setImageUrl(data.publicUrl);
+      // The stored address only loads once the event is approved, so the
+      // preview shows the file the visitor just picked.
+      setPreviewUrl((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return URL.createObjectURL(file);
+      });
       toast.success("Image attached");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed — you can submit without an image");
@@ -320,7 +327,9 @@ function SubmitEventPage() {
               />
               {imageUrl ? (
                 <>
-                  <img src={imageUrl} alt="Event preview" className="mt-2 h-28 rounded object-cover" />
+                  {previewUrl ? (
+                    <img src={previewUrl} alt="Preview of the image you attached" className="mt-2 h-28 rounded object-cover" />
+                  ) : null}
                   <Label htmlFor="imageAlt" className="mt-2 block">
                     Describe the image (for screen readers)
                   </Label>

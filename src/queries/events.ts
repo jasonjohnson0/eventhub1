@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { safeTimeZone } from "@/lib/timezone";
+import { resolveEventImage } from "@/lib/event-image";
 
 export type CalendarEvent = {
   id: string;
@@ -10,6 +11,8 @@ export type CalendarEvent = {
   end_time: string;
   category: string | null;
   image_url: string | null;
+  /** The coordinator's own description of the image, when they wrote one. */
+  image_alt?: string | null;
   going_count: number;
   organizers: string[];
   latitude: number | null;
@@ -124,6 +127,7 @@ export async function fetchEvents(filters: EventFilters = {}): Promise<CalendarE
     is_featured: r.is_featured === true,
     sub_area: r.sub_area ?? null,
     image_url: enriched.images.get(r.id) ?? null,
+    image_alt: enriched.alts.get(r.id) ?? null,
     going_count: enriched.counts.get(r.id) ?? 0,
     organizers: enriched.organizers.get(r.id) ?? [],
     latitude: enriched.coords.get(r.id)?.lat ?? null,
@@ -168,13 +172,14 @@ export async function fetchMyEvents(filters: EventFilters = {}): Promise<
 
 async function enrich(ids: string[]) {
   const images = new Map<string, string | null>();
+  const alts = new Map<string, string>();
   const counts = new Map<string, number>();
   const organizers = new Map<string, string[]>();
   const coords = new Map<string, { lat: number; lng: number }>();
-  if (!ids.length) return { images, counts, organizers, coords };
+  if (!ids.length) return { images, alts, counts, organizers, coords };
 
   const [detailsRes, rsvpRes, orgRes, locRes] = await Promise.all([
-    supabase.from("event_details").select("event_id, landscape_image_url, portrait_image_url").in("event_id", ids),
+    supabase.from("event_details").select("event_id, landscape_image_url, portrait_image_url, metadata").in("event_id", ids),
     // event_rsvps' own RLS only lets a caller read their own row (or an
     // event's staff/admin see everyone's), so a direct count here read as zero
     // for almost every visitor -- including signed-in attendees who are not
@@ -188,7 +193,11 @@ async function enrich(ids: string[]) {
   ]);
 
   for (const d of detailsRes.data ?? []) {
-    images.set(d.event_id, d.landscape_image_url ?? d.portrait_image_url ?? null);
+    // Uploaded photos are rewritten to the app's own photo address here, once,
+    // so every card, feed and embed downstream gets a loadable address.
+    images.set(d.event_id, resolveEventImage(d.landscape_image_url ?? d.portrait_image_url));
+    const alt = (d.metadata as { image_alt_text?: unknown } | null)?.image_alt_text;
+    if (typeof alt === "string" && alt.trim()) alts.set(d.event_id, alt.trim());
   }
   for (const r of (rsvpRes.data ?? []) as { event_id: string; going: number }[]) {
     counts.set(r.event_id, r.going);
@@ -201,7 +210,7 @@ async function enrich(ids: string[]) {
     if (l.latitude == null || l.longitude == null) continue;
     coords.set(l.event_id, { lat: Number(l.latitude), lng: Number(l.longitude) });
   }
-  return { images, counts, organizers, coords };
+  return { images, alts, counts, organizers, coords };
 }
 
 /** Bulk venue-name lookup for spec 05's timeline group-by-venue toggle.

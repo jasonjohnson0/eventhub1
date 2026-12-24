@@ -1,3 +1,4 @@
+import { EventImage } from "@/components/event-image";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { CalendarEvent } from "@/queries/events";
@@ -52,15 +53,7 @@ export function FeaturedVenueWidget({
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       <div className="relative h-32 bg-gradient-to-br from-cyan-300 via-sky-200 to-fuchsia-200">
-        {venue.image && (
-          <img
-            src={venue.image}
-            alt={venue.name}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
-        )}
+        <EventImage src={venue.image} alt={venue.name} className="h-full w-full object-cover" />
         <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-fuchsia-600">
           <Sparkles className="h-3 w-3" /> Venue spotlight
         </span>

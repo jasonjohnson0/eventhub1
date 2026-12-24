@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { EventImage } from "@/components/event-image";
 import { Camera, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { getEventPhotos, uploadEventPhoto, deleteEventPhoto } from "@/lib/monetization.functions";
 
@@ -94,10 +95,16 @@ export function PhotoGallery({ eventId, canManage }: { eventId: string; canManag
         {current && (
           <div className="space-y-2">
             <div className="relative overflow-hidden rounded-md border bg-muted">
-              <img
+              <EventImage
+                key={current.id}
                 src={current.photo_url}
                 alt={current.caption ?? "Event photo"}
                 className="aspect-video w-full object-cover"
+                fallback={
+                  <p className="flex aspect-video w-full items-center justify-center text-sm text-muted-foreground">
+                    This photo could not be loaded
+                  </p>
+                }
               />
               {photos.length > 1 && (
                 <>

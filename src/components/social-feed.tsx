@@ -5,6 +5,7 @@ import type { CalendarEvent } from "@/queries/events";
 import { fmtEventDate, fmtTime, isMultiDay } from "@/queries/events";
 import { categoryLabel } from "@/lib/categories";
 import { supabase } from "@/integrations/supabase/client";
+import { EventImage } from "@/components/event-image";
 
 const PAGE_SIZE = 20;
 
@@ -70,7 +71,6 @@ function formatWhen(event: CalendarEvent) {
 }
 
 function EventFeedCard({ event }: { event: CalendarEvent }) {
-  const image = safeHttps(event.image_url);
   const fallback = categoryFallback[event.category ?? "other"] ?? categoryFallback.other;
   return (
     <Link
@@ -79,15 +79,11 @@ function EventFeedCard({ event }: { event: CalendarEvent }) {
       className={`group relative block aspect-video min-h-52 max-h-[28rem] w-full overflow-hidden rounded-md bg-gradient-to-br ${fallback} shadow-sm outline-none ring-1 ring-foreground/10 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-64`}
       aria-label={`${event.title}, ${formatWhen(event)}`}
     >
-      {image ? (
-        <img
-          src={image}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.02]"
-        />
-      ) : null}
+      <EventImage
+        src={event.image_url}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.02]"
+      />
       <span className="absolute inset-0 bg-gradient-to-t from-foreground/95 via-foreground/35 to-transparent" />
       <span className="absolute inset-x-0 bottom-0 block p-5 sm:p-7">
         <span className="mb-2 inline-flex rounded-sm bg-background/90 px-2 py-1 text-[11px] font-bold uppercase text-foreground">

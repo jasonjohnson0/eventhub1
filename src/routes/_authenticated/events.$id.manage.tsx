@@ -53,6 +53,7 @@ import { generateEventIcal, updateEventFormat } from "@/lib/distribution.functio
 import { Input } from "@/components/ui/input";
 import { TicketManager } from "@/components/ticket-manager";
 import { PhotoGallery } from "@/components/photo-gallery";
+import { EventImage } from "@/components/event-image";
 import { SponsorCreativeEditor } from "@/components/sponsor-creative-editor";
 import { EmailLogTable } from "@/components/email-log-table";
 import { BarChart3, Smartphone } from "lucide-react";
@@ -595,7 +596,7 @@ function EventPage() {
         className="relative h-56 overflow-hidden rounded-lg border"
         style={{ backgroundColor: c.hex }}
       >
-        {cover && <img src={cover} alt={coverAlt ?? event.title} className="h-full w-full object-cover" />}
+        {cover && <EventImage src={cover} alt={coverAlt ?? event.title} className="h-full w-full object-cover" />}
         {!cover && (
           <div className="flex h-full items-center justify-center gap-2 text-sm text-white/70">
             <ImageIcon className="h-5 w-5" /> No header image yet

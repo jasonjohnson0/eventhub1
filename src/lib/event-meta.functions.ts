@@ -1,3 +1,4 @@
+import { resolveEventImage } from "@/lib/event-image";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,9 +44,12 @@ export const getEventMeta = createServerFn({ method: "GET" })
       end_time: ev.end_time as string,
       category: (ev.category as string | null) ?? null,
       coordinatorName: (profile?.display_name as string | null) ?? null,
-      image: (details?.landscape_image_url ?? details?.portrait_image_url ?? null) as
-        | string
-        | null,
+      // Uploaded photos resolve to the app's own photo address; share cards
+      // need it absolute.
+      image: resolveEventImage(
+        (details?.landscape_image_url ?? details?.portrait_image_url ?? null) as string | null,
+        (process.env.PUBLIC_SITE_URL ?? "").replace(/\/+$/, ""),
+      ),
       imageAlt: ((details?.metadata as { image_alt_text?: string } | null)?.image_alt_text as
         | string
         | undefined) ?? null,
