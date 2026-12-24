@@ -254,6 +254,15 @@ function ImportPage() {
         )}
       </div>
 
+      {step === "source" && previewOnly && (
+        <p data-testid="feed-check-link" className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          Being tested (not on the live site):{" "}
+          <Link to="/coordinator/ingest" className="font-medium text-foreground underline underline-offset-2">
+            check another calendar's feed
+          </Link>{" "}
+          for new events and send them to your review queue instead of publishing them.
+        </p>
+      )}
       {step === "source" && (
         <Tabs defaultValue="csv">
           <TabsList>

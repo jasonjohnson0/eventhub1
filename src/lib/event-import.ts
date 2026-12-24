@@ -7,7 +7,7 @@
  */
 import * as rruleNs from "rrule";
 import { isValidTimeZone, safeTimeZone, toFloating, wallToInstant } from "./timezone.ts";
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES } from "./categories.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: bridging two module shapes of one package
 const rrule: typeof import("rrule") = (rruleNs as any).rrulestr ? rruleNs : (rruleNs as any).default;

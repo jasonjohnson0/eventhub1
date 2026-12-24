@@ -58,6 +58,7 @@ import { Route as AuthenticatedAdminSetupRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminSponsorshipRouteImport } from './routes/_authenticated/admin.sponsorship'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedCoordinatorImportRouteImport } from './routes/_authenticated/coordinator.import'
+import { Route as AuthenticatedCoordinatorIngestRouteImport } from './routes/_authenticated/coordinator.ingest'
 import { Route as AuthenticatedCoordinatorSubmissionsRouteImport } from './routes/_authenticated/coordinator.submissions'
 import { Route as AuthenticatedSponsorshipsIndexRouteImport } from './routes/_authenticated/sponsorships.index'
 import { Route as AuthenticatedSponsorshipsIdRouteImport } from './routes/_authenticated/sponsorships.$id'
@@ -341,6 +342,12 @@ const AuthenticatedCoordinatorImportRoute =
     path: '/coordinator/import',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCoordinatorIngestRoute =
+  AuthenticatedCoordinatorIngestRouteImport.update({
+    id: '/coordinator/ingest',
+    path: '/coordinator/ingest',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCoordinatorSubmissionsRoute =
   AuthenticatedCoordinatorSubmissionsRouteImport.update({
     id: '/coordinator/submissions',
@@ -566,6 +573,7 @@ export interface FileRoutesByFullPath {
   '/admin/sponsorship': typeof AuthenticatedAdminSponsorshipRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/coordinator/import': typeof AuthenticatedCoordinatorImportRoute
+  '/coordinator/ingest': typeof AuthenticatedCoordinatorIngestRoute
   '/coordinator/submissions': typeof AuthenticatedCoordinatorSubmissionsRoute
   '/sponsorships/$id': typeof AuthenticatedSponsorshipsIdRoute
   '/sponsorships/new': typeof AuthenticatedSponsorshipsNewRoute
@@ -647,6 +655,7 @@ export interface FileRoutesByTo {
   '/admin/sponsorship': typeof AuthenticatedAdminSponsorshipRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/coordinator/import': typeof AuthenticatedCoordinatorImportRoute
+  '/coordinator/ingest': typeof AuthenticatedCoordinatorIngestRoute
   '/coordinator/submissions': typeof AuthenticatedCoordinatorSubmissionsRoute
   '/sponsorships/$id': typeof AuthenticatedSponsorshipsIdRoute
   '/sponsorships/new': typeof AuthenticatedSponsorshipsNewRoute
@@ -731,6 +740,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/sponsorship': typeof AuthenticatedAdminSponsorshipRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/coordinator/import': typeof AuthenticatedCoordinatorImportRoute
+  '/_authenticated/coordinator/ingest': typeof AuthenticatedCoordinatorIngestRoute
   '/_authenticated/coordinator/submissions': typeof AuthenticatedCoordinatorSubmissionsRoute
   '/_authenticated/sponsorships/$id': typeof AuthenticatedSponsorshipsIdRoute
   '/_authenticated/sponsorships/new': typeof AuthenticatedSponsorshipsNewRoute
@@ -815,6 +825,7 @@ export interface FileRouteTypes {
     | '/admin/sponsorship'
     | '/admin/users'
     | '/coordinator/import'
+    | '/coordinator/ingest'
     | '/coordinator/submissions'
     | '/sponsorships/$id'
     | '/sponsorships/new'
@@ -896,6 +907,7 @@ export interface FileRouteTypes {
     | '/admin/sponsorship'
     | '/admin/users'
     | '/coordinator/import'
+    | '/coordinator/ingest'
     | '/coordinator/submissions'
     | '/sponsorships/$id'
     | '/sponsorships/new'
@@ -979,6 +991,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/sponsorship'
     | '/_authenticated/admin/users'
     | '/_authenticated/coordinator/import'
+    | '/_authenticated/coordinator/ingest'
     | '/_authenticated/coordinator/submissions'
     | '/_authenticated/sponsorships/$id'
     | '/_authenticated/sponsorships/new'
@@ -1405,6 +1418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCoordinatorImportRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/coordinator/ingest': {
+      id: '/_authenticated/coordinator/ingest'
+      path: '/coordinator/ingest'
+      fullPath: '/coordinator/ingest'
+      preLoaderRoute: typeof AuthenticatedCoordinatorIngestRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/coordinator/submissions': {
       id: '/_authenticated/coordinator/submissions'
       path: '/coordinator/submissions'
@@ -1665,6 +1685,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSubmissionsRoute: typeof AuthenticatedSubmissionsRoute
   AuthenticatedCoordinatorImportRoute: typeof AuthenticatedCoordinatorImportRoute
+  AuthenticatedCoordinatorIngestRoute: typeof AuthenticatedCoordinatorIngestRoute
   AuthenticatedCoordinatorSubmissionsRoute: typeof AuthenticatedCoordinatorSubmissionsRoute
   AuthenticatedSponsorshipsIdRoute: typeof AuthenticatedSponsorshipsIdRoute
   AuthenticatedSponsorshipsNewRoute: typeof AuthenticatedSponsorshipsNewRoute
@@ -1691,6 +1712,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSubmissionsRoute: AuthenticatedSubmissionsRoute,
   AuthenticatedCoordinatorImportRoute: AuthenticatedCoordinatorImportRoute,
+  AuthenticatedCoordinatorIngestRoute: AuthenticatedCoordinatorIngestRoute,
   AuthenticatedCoordinatorSubmissionsRoute:
     AuthenticatedCoordinatorSubmissionsRoute,
   AuthenticatedSponsorshipsIdRoute: AuthenticatedSponsorshipsIdRoute,
