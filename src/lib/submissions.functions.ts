@@ -37,6 +37,7 @@ export type EventSubmission = {
     image_url?: string | null;
     image_alt?: string | null;
     contact_name?: string | null;
+    sub_area?: string | null;
   };
   status: SubmissionStatus;
   submitted_at: string;
@@ -115,13 +116,18 @@ export const submitEvent = createServerFn({ method: "POST" })
     // else's calendar.
     const { data: coordinator } = await sb
       .from("coordinator_profiles")
-      .select("coordinator_id")
+      .select("coordinator_id, sub_areas")
       .eq("slug", data.coordinator_slug)
       .not("setup_completed_at", "is", null)
       .maybeSingle();
     if (!coordinator) {
       throw new Error("That community calendar could not be found.");
     }
+    // The area must be one from this calendar's own list; a value from
+    // another calendar (or typed by hand) is dropped rather than stored.
+    const ownAreas: string[] = Array.isArray(coordinator.sub_areas) ? coordinator.sub_areas : [];
+    const wanted = (data.sub_area ?? "").trim().toLowerCase();
+    const subArea = wanted ? (ownAreas.find((a) => a.toLowerCase() === wanted) ?? null) : null;
     const { error } = await sb.from("event_submissions").insert({
       coordinator_id: coordinator.coordinator_id,
       submitted_by_email: data.submitted_by_email.toLowerCase(),
@@ -136,6 +142,7 @@ export const submitEvent = createServerFn({ method: "POST" })
         image_url: data.image_url ?? null,
         image_alt: data.image_alt ?? null,
         contact_name: data.contact_name ?? null,
+        ...(subArea ? { sub_area: subArea } : {}),
       },
     });
     if (error) throw new Error(error.message);
@@ -201,7 +208,10 @@ export const approveSubmission = createServerFn({ method: "POST" })
     const { data: created, error: evErr } = await sb
       .from("events")
       .insert({
-        coordinator_id: context.userId,
+        // The calendar the visitor submitted to. This used to be the reviewer's
+        // own account, so a staff member or admin approving for another
+        // calendar published the event on the wrong one.
+        coordinator_id: sub.coordinator_id ?? context.userId,
         title: ed.title,
         description: ed.description ?? null,
         location: ed.location ?? null,
@@ -209,6 +219,7 @@ export const approveSubmission = createServerFn({ method: "POST" })
         end_time: ed.end_time,
         category: ed.category ?? "other",
         status: "approved",
+        ...(ed.sub_area ? { sub_area: ed.sub_area } : {}),
       })
       .select("id, title")
       .single();

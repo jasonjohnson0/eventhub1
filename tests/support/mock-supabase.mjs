@@ -57,7 +57,19 @@ const POLICY_CAMPAIGNS = {
   network: { ad_key: 'c_c1000000-0000-4000-8000-00000000000c', scope: 'network', business_name: 'Statewide Credit Union', headline: 'Network-wide ad' },
 };
 
-const COORDINATORS = [...Object.entries(AD_POLICY).map(([id, p]) => ({
+// A tenant that has opted in to everything a calendar can switch on: the
+// immersive layout, its own colours and tagline, areas and the newsletter
+// block. Stands in for a calendar like Jaco Today without naming it.
+export const TENANT = 'b2000000-0000-4000-8000-000000000001';
+const TENANT_PROFILE = {
+  coordinator_id: TENANT, slug: 'county-today', company_name: 'County Today',
+  description: 'Everything happening around the county.', logo_url: null, favicon_url: null,
+  primary_color: '#56633a', secondary_color: '#a4491f', setup_completed_at: '2026-01-01T00:00:00.000Z',
+  page_layout: 'immersive', hero_tagline: "What's happening in the county", hero_video_url: null,
+  show_newsletter_signup: true, sub_areas: ['Marianna', 'Graceville', 'Sneads'], custom_domain: null,
+};
+
+const COORDINATORS = [TENANT_PROFILE, ...Object.entries(AD_POLICY).map(([id, p]) => ({
   coordinator_id: id, slug: p.slug, company_name: `Ad policy ${p.slug}`, description: null,
   logo_url: null, favicon_url: null, primary_color: '#0f766e', secondary_color: '#f97316',
   setup_completed_at: '2026-01-01T00:00:00.000Z',
@@ -140,6 +152,11 @@ const day = (n, h = 18) => {
 };
 
 const EVENTS = [
+  // County Today (the opted-in tenant): two areas, one featured, one untagged.
+  { id: 'c7000000-0000-4000-8000-000000000001', coordinator_id: TENANT, title: 'Courthouse Square Concert', description: 'Live on the square.', location: 'Courthouse Square', start_time: day(3, 18), end_time: day(3, 21), category: 'music', status: 'approved', timezone: 'America/Chicago', sub_area: 'Marianna', is_featured: true },
+  { id: 'c7000000-0000-4000-8000-000000000002', coordinator_id: TENANT, title: 'Harvest Day Parade', description: 'Floats and bands.', location: 'Brown Street', start_time: day(4, 10), end_time: day(4, 12), category: 'community', status: 'approved', timezone: 'America/Chicago', sub_area: 'Graceville', is_featured: false },
+  { id: 'c7000000-0000-4000-8000-000000000003', coordinator_id: TENANT, title: 'Countywide Yard Sale', description: 'All over.', location: 'Jackson County, FL', start_time: day(5, 8), end_time: day(5, 14), category: 'community', status: 'approved', timezone: 'America/Chicago', sub_area: null, is_featured: false },
+  { id: 'c7000000-0000-4000-8000-000000000004', coordinator_id: TENANT, title: 'Library Story Hour', description: 'For little ones.', location: '2929 Green St', start_time: day(6, 10), end_time: day(6, 11), category: 'education', status: 'approved', timezone: 'America/Chicago', sub_area: 'Marianna', is_featured: false },
   { id: 'two-1', coordinator_id: TWO_COORD, title: 'First Small Calendar Event', description: null, location: 'Test Hall', start_time: day(2, 10), end_time: day(2, 11), category: 'education', status: 'approved', timezone: 'America/Chicago' },
   { id: 'two-2', coordinator_id: TWO_COORD, title: 'Second Small Calendar Event', description: null, location: 'Test Park', start_time: day(3, 14), end_time: day(3, 16), category: 'social', status: 'approved', timezone: 'America/Chicago' },
   // timezone: America/Chicago is deliberate here (spec 03) -- lets a browser
@@ -1167,9 +1184,27 @@ function handle(req, res) {
   if (path === '/rest/v1/event_submissions' && req.method === 'POST') {
     let body = {};
     try { body = JSON.parse(req.__body || '{}'); } catch {}
-    SUBMISSIONS.push(body);
-    return send(wantsObject ? body : [body]);
+    const row = { id: randomUUID(), submitted_at: new Date().toISOString(), reviewed_by: null, reviewed_at: null, notes: null, created_event_id: null, ...body };
+    SUBMISSIONS.push(row);
+    return send(wantsObject ? row : [row]);
   }
+  // The review queue: a coordinator sees their own calendar's submissions, an
+  // admin sees all (same split as the real access rules).
+  if (path === '/rest/v1/event_submissions') {
+    const who = rlsIdentity();
+    const id = parseEq(url.search, 'id');
+    const status = parseEq(url.search, 'status');
+    let rows = SUBMISSIONS.filter((r) => who.service || isAdmin(who.sub) || r.coordinator_id === who.sub);
+    if (id) rows = rows.filter((r) => r.id === id);
+    if (status) rows = rows.filter((r) => r.status === status);
+    if (req.method === 'PATCH') {
+      let body = {};
+      try { body = JSON.parse(req.__body || '{}'); } catch {}
+      for (const r of rows) Object.assign(r, body);
+    }
+    return send(wantsObject ? (rows[0] ?? null) : rows);
+  }
+  if (path === '/__events') return send(EVENTS);
   if (path === '/__submissions') return send(SUBMISSIONS);
   if (path === '/__submissions/reset') { SUBMISSIONS.length = 0; return send([]); }
 

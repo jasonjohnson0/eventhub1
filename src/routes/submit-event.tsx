@@ -58,6 +58,9 @@ function SubmitEventPage() {
   const [coordinatorSlug, setCoordinatorSlug] = useState<string | null>(null);
   const [coordinatorName, setCoordinatorName] = useState<string | null>(null);
   const [coordinatorNotFound, setCoordinatorNotFound] = useState(false);
+  // The chosen calendar's own areas; empty when it has not set any up.
+  const [areas, setAreas] = useState<string[]>([]);
+  const [area, setArea] = useState("");
   const [coordinators, setCoordinators] = useState<{ slug: string; company_name: string | null }[]>([]);
   const [loadingCoordinators, setLoadingCoordinators] = useState(true);
 
@@ -71,6 +74,7 @@ function SubmitEventPage() {
           if (p) {
             setCoordinatorSlug(p.slug);
             setCoordinatorName(p.company_name ?? p.slug);
+            setAreas(p.sub_areas);
           } else {
             setCoordinatorNotFound(true);
           }
@@ -87,6 +91,7 @@ function SubmitEventPage() {
           if (site) {
             setCoordinatorSlug(site.slug);
             setCoordinatorName(site.company_name ?? site.slug);
+            setAreas(site.sub_areas);
           } else {
             setCoordinators(await listLiveCoordinators());
           }
@@ -157,6 +162,7 @@ function SubmitEventPage() {
           end_time: form.end ? new Date(`${form.date}T${form.end}`).toISOString() : null,
           image_url: imageUrl,
           image_alt: form.imageAlt || null,
+          sub_area: area && areas.includes(area) ? area : null,
           hp: form.hp,
         } as never,
       });
@@ -228,7 +234,15 @@ function SubmitEventPage() {
                 <Label>Which community calendar is this for?</Label>
                 <Select
                   value={coordinatorSlug ?? ""}
-                  onValueChange={(v) => setCoordinatorSlug(v)}
+                  onValueChange={(v) => {
+                    setCoordinatorSlug(v);
+                    // Areas belong to one calendar: clear, then load the new calendar's own.
+                    setArea("");
+                    setAreas([]);
+                    getPublicCoordinator({ data: { slug: v } })
+                      .then((p) => setAreas(p?.sub_areas ?? []))
+                      .catch(() => setAreas([]));
+                  }}
                   disabled={loadingCoordinators}
                 >
                   <SelectTrigger>
@@ -306,6 +320,24 @@ function SubmitEventPage() {
                 </Select>
               </div>
             </div>
+            {areas.length > 0 ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="submission-area">Area (optional)</Label>
+                <Select value={area || "none"} onValueChange={(v) => setArea(v === "none" ? "" : v)}>
+                  <SelectTrigger id="submission-area" aria-label="Area">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not sure / not listed</SelectItem>
+                    {areas.map((a) => (
+                      <SelectItem key={a} value={a}>
+                        {a}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label>Description</Label>
               <Textarea

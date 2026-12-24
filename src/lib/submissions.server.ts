@@ -23,6 +23,8 @@ export const submitSchema = z.object({
   // Alt text for image_url -- optional, since not every submitter will
   // fill it in, but there was no way to supply one at all before this.
   image_alt: z.string().trim().max(300).optional().nullable(),
+  // One of the chosen calendar's own areas; anything else is ignored server-side.
+  sub_area: z.string().trim().max(60).optional().nullable(),
   // Honeypot: a field no real visitor fills in (hidden off-screen, not
   // display:none, in the form). A submission bot that fills every input
   // blind trips this; a human never sees it. Anything non-empty here means

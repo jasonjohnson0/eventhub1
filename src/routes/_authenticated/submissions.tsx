@@ -153,6 +153,7 @@ function SubmissionsPage() {
                 ) : null}
                 <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                   <Badge variant="outline">{ed.category ?? "other"}</Badge>
+                  {ed.sub_area ? <Badge variant="outline">{ed.sub_area}</Badge> : null}
                   <span>
                     From {ed.contact_name ? `${ed.contact_name} · ` : ""}
                     {s.submitted_by_email}
