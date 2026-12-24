@@ -11,6 +11,27 @@ How to add an entry: copy the headings of the latest entry, re-check each claim
 
 ---
 
+
+## 2026-12-24 — Final regression completion
+
+The pending isolated regression pass completed successfully (exit 0, 8m39s).
+All 19 unit suites and all 13 selected browser suites passed: tenant-calendars,
+map-coverage, event-photos, coordinator-page, event-detail, embed-endpoint,
+submit-event, private-events, private-event-access, url-hygiene, feed-ad-policy,
+import-ingest and seo-embed. This closes the earlier pending test result.
+
+Evidence: final run log
+`/tmp/exec-logs/bgexec_1ndmzese7z8zr9efg0hf1bp10s.log` (temporary sandbox
+artifact); retained tests in `tests/unit/` and `tests/browser/`. The final run
+used fresh fixture data between suites. Import Update/Skip, unticking, pending
+feed review, privacy, tenant separation and script-free embeds all passed.
+
+No application changes, publishing or production writes in this completion
+step. Preview remains unpublished; real feed delivery remains disabled on the
+shared backend. The blockers and next item below are unchanged.
+
+---
+
 ## 2026-12-24 (evening) — Autonomous build run, preview only
 
 Scope: code and tests only, in the unpublished preview. **Not published.** No
