@@ -11,6 +11,82 @@ How to add an entry: copy the headings of the latest entry, re-check each claim
 
 ---
 
+## 2026-12-24 (evening) — Autonomous build run, preview only
+
+Scope: code and tests only, in the unpublished preview. **Not published.** No
+database changes, no data writes, no outbound messages, no moderation
+decisions (preview and live share one database, so every item below was built
+to need no schema change). Tests run against the stand-in backend in
+`tests/support/mock-supabase.mjs`; preview checks were read-only.
+Items are logged in the order they were finished.
+
+### Item 1 — Event photos reach visitors (DONE, preview)
+
+- Finding: no event in the shared database has a cover image yet (0 of the
+  `event_details` rows; the 3 gallery photos are outside https links), and the
+  `event-photos` bucket holds 0 files. The fault was structural: uploads go to
+  a private bucket but the stored address is the public-style one, which a
+  private bucket refuses.
+- Fix without opening the bucket: `src/routes/api/public/event-photo.$.ts`
+  answers only for a photo attached (cover or gallery) to an event that is
+  approved and not private, then redirects to a one-hour signed address.
+  Draft, removed, private and pending-submission photos answer 404, same as a
+  missing file. `src/lib/event-image.ts` rewrites stored addresses to that
+  route and rejects anything that is not https.
+- `src/components/event-image.tsx`: one image component with a fallback when
+  the address is unusable or the image fails, so no broken-image icons. Used
+  on network cards (`event-card-public.tsx`), the calendar feed
+  (`social-feed.tsx`), photo view (`views/PhotoView.tsx`), featured strip
+  (`c.$slug.tsx`), event page cover + gallery (`events.$id.tsx`), venue widget,
+  manage page and gallery manager. Alt text is the coordinator's own
+  description when present, otherwise the event title.
+- Share cards and the script-free embed get an absolute address
+  (`event-meta.functions.ts`, `api/embed.$slug.ts`).
+- Reviewers can now preview a submitted image before approval
+  (`submissions.functions.ts` signs it only for rows the reviewer's own access
+  already returned); the submit form previews the picked file locally.
+- Tests: `tests/unit/event-image.mjs` PASS; `tests/browser/event-photos.mjs`
+  PASS (33 checks: who can load a photo, feed, photo view, `/events`, event
+  page, share image, 390px, embed). Regression: `coordinator-page`,
+  `event-detail`, `embed-endpoint`, `submit-event` PASS.
+- Preview: `/events`, `/c/jaco-today`, any `/events/<id>`. With no uploaded
+  photos in the data, cards show their fallback artwork; `/api/public/event-photo/x.png` → 404.
+- Remaining: (a) a visitor who is **not signed in** still cannot attach an
+  image on Submit Event — the bucket only accepts uploads from signed-in
+  users, and widening that is an access-control change for Jason to decide.
+  (b) UNVERIFIED against real storage: the signed redirect has only run
+  against the stand-in backend because no real uploaded photo exists.
+- Test-only change: the loopback exception in `src/server.ts` now also covers
+  images (development test mode only; production policy unchanged).
+
+### Item 2 — Maps and missing coordinates (DONE, preview)
+
+- `src/lib/map-coverage.ts`: what counts as a pin (0,0 and out-of-range are
+  not), a plain reason for each event without one (no location / area only /
+  address not placed / online), and the summary sentence.
+- Public map (`/events?view=map`): pins only for real coordinates; a summary
+  line ("1 of 6 events are on the map…"); events without coordinates listed
+  under the map (`src/components/unlocated-events.tsx`); when nothing has a pin
+  the map is replaced by a message. The hardcoded Jacksonville default centre
+  is gone — the map frames the pins it has (`map-canvas.tsx`).
+- Coordinator diagnostics on the signed-in `/map` page
+  (`src/components/map-coverage-panel.tsx`, `map-coverage.functions.ts`): "N of
+  M upcoming events have a map pin", each missing event with its reason and a
+  link to manage it. "Check address" shows the closest match; a pin is saved
+  only when the coordinator presses "Save this pin". Nothing is looked up or
+  written by opening the page. **No backfill was run; the 81 unpinned events
+  are unchanged.**
+- Tests: `tests/unit/map-coverage.mjs` PASS; `tests/browser/map-coverage.mjs`
+  PASS (visitor + coordinator, incl. "checking alone saves nothing" and "no
+  match → no pin"). Regression: `url-hygiene`, `coordinator-page` PASS.
+- Preview: `/events?view=map` (checked: "1 of 6 events are on the map. 5 have
+  no map location and are listed below."), `/map` (signed in — UNVERIFIED in
+  preview with a real account; covered by the mock-backend test).
+- Test-only hook: `GEOCODER_URL` lets the test runner point the address lookup
+  at a local stand-in; unset everywhere else.
+
+---
+
 ## 2026-12-24 — Handoff snapshot (documentation only)
 
 Scope: compared `docs/ROADMAP.md`, `roadmap.md` and

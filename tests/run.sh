@@ -69,6 +69,7 @@ if [ "$WHICH" = "all" ] || [ "$WHICH" = "browser" ]; then
   PUBLIC_SITE_URL=https://events.example AD_STATS_SALT=test-salt \
   PLATFORM_CONFIG_ENC_KEY=test-platform-config-enc-key CRON_SECRET=test-cron-secret \
   TEST_EMAIL_OUTBOX_URL="http://127.0.0.1:$MOCK_PORT/__outbox" \
+  GEOCODER_URL="http://127.0.0.1:$MOCK_PORT/__geocode/search" \
     npx vite dev --port "$APP_PORT" --host 127.0.0.1 >/tmp/eh-dev.log 2>&1 &
   app_pid=$!
   trap 'kill $mock_pid $app_pid 2>/dev/null' EXIT

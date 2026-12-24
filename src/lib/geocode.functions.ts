@@ -18,7 +18,9 @@ export async function geocodeAddressServer(q: string): Promise<GeocodeHit | null
   const params = new URLSearchParams({ format: "json", limit: "1", countrycodes: "us" });
   if (isZip) params.set("postalcode", q.slice(0, 5));
   else params.set("q", q);
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+  // GEOCODER_URL is only set by the test runner, which points it at a local stand-in.
+  const base = process.env.GEOCODER_URL || "https://nominatim.openstreetmap.org/search";
+  const res = await fetch(`${base}?${params}`, {
     headers: {
       Accept: "application/json",
       "User-Agent": "DothanToday/1.0 (https://www.dothantoday.com)",

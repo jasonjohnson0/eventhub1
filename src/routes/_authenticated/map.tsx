@@ -4,6 +4,7 @@ import { getMapEvents } from "@/lib/search.functions";
 import { CATEGORIES, categoryLabel, categoryClasses } from "@/lib/categories";
 import { Button } from "@/components/ui/button";
 import { MapPin } from "lucide-react";
+import { MapCoveragePanel } from "@/components/map-coverage-panel";
 
 // Client-only: leaflet accesses `window` at module load, so keep it out of the SSR graph.
 const MapCanvas = lazy(() => import("@/components/map-canvas"));
@@ -18,7 +19,9 @@ type EventMarker = Awaited<ReturnType<typeof getMapEvents>>[number];
 function MapPage() {
   const [events, setEvents] = useState<EventMarker[]>([]);
   const [activeCats, setActiveCats] = useState<Set<string>>(new Set());
-  const [center, setCenter] = useState<[number, number]>([30.7744, -85.2264]);
+  const { user, coordinatorState } = Route.useRouteContext();
+  // No fixed city: the map frames the pins it has until "near me" is used.
+  const [center, setCenter] = useState<[number, number] | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -69,14 +72,25 @@ function MapPage() {
           <MapPin className="mr-1 h-3 w-3" /> Events near me
         </Button>
       </div>
-      <div className="flex-1">
-        {mounted ? (
-          <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading map…</div>}>
-            <MapCanvas center={center} events={filtered} />
-          </Suspense>
-        ) : (
-          <div className="p-6 text-sm text-muted-foreground">Loading map…</div>
-        )}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-h-[50vh]">
+          {filtered.length === 0 ? (
+            <div data-testid="map-empty" className="p-6 text-sm text-muted-foreground">
+              No upcoming public events have a map pin{activeCats.size > 0 ? " in these categories" : ""}.
+            </div>
+          ) : mounted ? (
+            <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading map…</div>}>
+              <MapCanvas center={center ?? [39.5, -98.35]} events={filtered} fitToEvents={center === null} />
+            </Suspense>
+          ) : (
+            <div className="p-6 text-sm text-muted-foreground">Loading map…</div>
+          )}
+        </div>
+        {coordinatorState === "complete" ? (
+          <aside className="overflow-y-auto border-t lg:border-l lg:border-t-0">
+            <MapCoveragePanel userId={user.id} />
+          </aside>
+        ) : null}
       </div>
     </div>
   );

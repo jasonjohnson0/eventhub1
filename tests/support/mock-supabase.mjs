@@ -281,6 +281,13 @@ const EVENT_DETAILS = [
   { event_id: PHOTO_DRAFT_EVENT, landscape_image_url: photoUrl('covers/draft.png'), portrait_image_url: null, metadata: {} },
   { event_id: PHOTO_PRIVATE_EVENT, landscape_image_url: photoUrl('covers/private.png'), portrait_image_url: null, metadata: {} },
 ];
+// Two of riverside's events are pinned; the rest have a location in words only.
+const EVENT_LOCATIONS = [
+  { id: 'loc-1', event_id: 'e1', location_name: 'Main Street', latitude: 30.7744, longitude: -85.2264 },
+  { id: 'loc-2', event_id: 'e2', location_name: 'Riverfront Park', latitude: 30.7801, longitude: -85.2412 },
+];
+const PIN_LOG = [];
+const GEOCODE_LOG = [];
 const EVENT_PHOTOS = [
   { id: 'ph-1', event_id: 'aaaaaaaa-1111-4111-8111-111111111111', photo_url: photoUrl('gallery/parade.png'), caption: 'The parade route', created_at: '2026-01-01T00:00:00Z' },
 ];
@@ -739,6 +746,40 @@ function handle(req, res) {
     return res.end('{"error":"Bucket not found"}');
   }
   if (path === '/__sign_log') return send(SIGN_LOG);
+
+  // ---- map pins ---------------------------------------------------------------
+  // Stand-in for the address lookup service: one known address, nothing else.
+  if (path === '/__geocode/search') {
+    const q = (url.searchParams.get('q') ?? '').toLowerCase();
+    GEOCODE_LOG.push(q);
+    return send(q.includes('city park') ? [{ lat: '30.7750', lon: '-85.2300', display_name: 'City Park, Riverside, Florida' }] : []);
+  }
+  if (path === '/__pins') return send(PIN_LOG);
+  if (path === '/__geocode_log') return send(GEOCODE_LOG);
+  if (path === '/rest/v1/event_locations') {
+    if (req.method === 'POST') {
+      let body = {};
+      try { body = JSON.parse(req.__body || '{}'); } catch {}
+      const row = { id: randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...body };
+      const at = EVENT_LOCATIONS.findIndex((l) => l.event_id === row.event_id);
+      if (at >= 0) EVENT_LOCATIONS[at] = row; else EVENT_LOCATIONS.push(row);
+      PIN_LOG.push(row);
+      return send(wantsObject ? row : [row]);
+    }
+    const ids = parseIn(url.search, 'event_id');
+    const one = parseEq(url.search, 'event_id');
+    let rows = EVENT_LOCATIONS;
+    if (ids) rows = rows.filter((l) => ids.includes(l.event_id));
+    if (one) rows = rows.filter((l) => l.event_id === one);
+    // getMapEvents embeds the event itself (events!inner) and filters on it.
+    if ((url.searchParams.get('select') ?? '').includes('events')) {
+      const nowIso = new Date().toISOString();
+      rows = rows
+        .map((l) => ({ ...l, events: EVENTS.find((e) => e.id === l.event_id) }))
+        .filter((l) => l.events && l.events.status === 'approved' && (l.events.visibility ?? 'public') === 'public' && l.events.end_time >= nowIso);
+    }
+    return send(wantsObject ? (rows[0] ?? null) : rows);
+  }
 
   if (path === '/rest/v1/event_details' && req.method === 'GET') {
     const ids = parseIn(url.search, 'event_id');

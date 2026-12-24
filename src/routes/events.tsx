@@ -12,6 +12,8 @@ import { CalendarDays, ChevronLeft, ChevronRight, PartyPopper } from "lucide-rea
 import { fetchEvents, addDays, startOfWeek, distanceMiles, type CalendarEvent } from "@/queries/events";
 import { geolocateIpServer } from "@/lib/geocode.functions";
 import { GeoFilter, type GeoState } from "@/components/geo-filter";
+import { UnlocatedEvents } from "@/components/unlocated-events";
+import { coverageSummary, splitByPin } from "@/lib/map-coverage";
 import { MonthView } from "@/components/CalendarViews/MonthView";
 import { WeekView } from "@/views/WeekView";
 import { PhotoView } from "@/views/PhotoView";
@@ -245,10 +247,7 @@ function EventsPage() {
     return { filtered: [...within, ...unpinned], effectiveRadius: radius };
   }, [baseFiltered, geoActive, geo.lat, geo.lng, geo.radius]);
 
-  const mappable = useMemo(
-    () => filtered.filter((e) => e.latitude != null && e.longitude != null),
-    [filtered],
-  );
+  const { located: mappable, unlocated } = useMemo(() => splitByPin(filtered), [filtered]);
 
   // True when the location search found nothing at the chosen radius and the
   // results come from a wider net (or the whole country) instead.
@@ -272,7 +271,9 @@ function EventsPage() {
       ? [geo.lat, geo.lng]
       : mappable[0]
         ? [mappable[0].latitude as number, mappable[0].longitude as number]
-        : [30.3322, -81.6557];
+        : // Never reached with pins on screen: the map frames its own pins,
+          // and with none it is replaced by a message.
+          [39.5, -98.35];
 
   const periodTitle = useMemo(() => {
     // Timeline's axis defaults to "current month" (spec 05), same cursor
@@ -529,26 +530,47 @@ function EventsPage() {
         ) : view === "timeline" ? (
           <TimelineView cursor={cursor} events={filtered} />
         ) : view === "map" ? (
-          <div className="h-[70vh] overflow-hidden rounded-3xl border border-slate-200 shadow-sm">
-            {mapReady ? (
-              <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading map…</div>}>
-                <MapCanvas
-                  center={mapCenter}
-                  radiusMiles={geo.lat != null ? geo.radius : null}
-                  events={mappable.map((e) => ({
-                    id: e.id,
-                    title: e.title,
-                    category: e.category ?? "other",
-                    location: e.location,
-                    start_time: e.start_time,
-                    latitude: e.latitude as number,
-                    longitude: e.longitude as number,
-                  }))}
-                />
-              </Suspense>
+          <div data-testid="map-view">
+            <p data-testid="map-coverage" role="status" className="mb-3 text-sm font-medium text-slate-700">
+              {coverageSummary(mappable.length, unlocated.length)}
+            </p>
+            {mappable.length === 0 ? (
+              filtered.length > 0 ? (
+                <div
+                  data-testid="map-empty"
+                  className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600"
+                >
+                  <p className="text-lg font-bold text-slate-900">Nothing to show on the map yet</p>
+                  <p className="mt-1 text-sm">
+                    The events below match your search, but none has a map location.
+                  </p>
+                </div>
+              ) : null
             ) : (
-              <div className="p-6 text-sm text-slate-500">Loading map…</div>
+              <div className="h-[70vh] overflow-hidden rounded-3xl border border-slate-200 shadow-sm">
+                {mapReady ? (
+                  <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading map…</div>}>
+                    <MapCanvas
+                      center={mapCenter}
+                      radiusMiles={geo.lat != null ? geo.radius : null}
+                      fitToEvents={geo.lat == null}
+                      events={mappable.map((e) => ({
+                        id: e.id,
+                        title: e.title,
+                        category: e.category ?? "other",
+                        location: e.location,
+                        start_time: e.start_time,
+                        latitude: e.latitude as number,
+                        longitude: e.longitude as number,
+                      }))}
+                    />
+                  </Suspense>
+                ) : (
+                  <div className="p-6 text-sm text-slate-500">Loading map…</div>
+                )}
+              </div>
             )}
+            <UnlocatedEvents events={unlocated} />
           </div>
         ) : filtered.length === 0 ? null : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">

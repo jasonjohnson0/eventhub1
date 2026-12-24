@@ -4,6 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Link } from "@tanstack/react-router";
 import { categoryClasses, categoryLabel } from "@/lib/categories";
+import { pinBounds } from "@/lib/map-coverage";
 
 // Fix leaflet's default marker icon URLs in bundlers
 const DefaultIcon = L.icon({
@@ -23,6 +24,18 @@ function Recenter({ lat, lng, zoom }: { lat: number; lng: number; zoom: number }
   return null;
 }
 
+/** Without a search location there is no meaningful centre, so the map frames
+ *  the pins it actually has instead of a fixed city. */
+function FitToPins({ bounds }: { bounds: [[number, number], [number, number]] }) {
+  const map = useMap();
+  const key = bounds.flat().join(",");
+  useEffect(() => {
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, map]);
+  return null;
+}
+
 export type MapEvent = {
   id: string;
   title: string;
@@ -37,15 +50,19 @@ export default function MapCanvas({
   center,
   events,
   radiusMiles,
+  fitToEvents = false,
 }: {
   center: [number, number];
   events: MapEvent[];
   radiusMiles?: number | null;
+  /** Frame the pins rather than `center` (used when no location was searched). */
+  fitToEvents?: boolean;
 }) {
+  const bounds = fitToEvents ? pinBounds(events) : null;
   const zoom = radiusMiles ? (radiusMiles <= 5 ? 12 : radiusMiles <= 10 ? 11 : radiusMiles <= 25 ? 10 : 9) : 12;
   return (
     <MapContainer center={center} zoom={11} className="h-full w-full">
-      <Recenter lat={center[0]} lng={center[1]} zoom={zoom} />
+      {bounds ? <FitToPins bounds={bounds} /> : <Recenter lat={center[0]} lng={center[1]} zoom={zoom} />}
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
