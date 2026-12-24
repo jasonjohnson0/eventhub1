@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { FileUp, FlaskConical, Send } from "lucide-react";
@@ -22,6 +22,10 @@ export const Route = createFileRoute("/_authenticated/coordinator/ingest")({
         name: "description",
         content: "Dry-run a calendar feed: see which events are new and which are already on your calendar or waiting for review.",
       },
+      { property: "og:title", content: "Check a calendar feed — EventHub" },
+      { property: "og:description", content: "Dry-run an iCal feed for your own calendar without publishing any events." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -31,6 +35,10 @@ export const Route = createFileRoute("/_authenticated/coordinator/ingest")({
 const MAX_FILE_BYTES = 1_000_000;
 
 function IngestPage() {
+  // Queue writes are only enabled by the isolated test runner. The real preview
+  // shares live data and therefore always stays dry-run-only.
+  const [isolated, setIsolated] = useState(false);
+  useEffect(() => setIsolated(import.meta.env.DEV && import.meta.env.VITE_SUPABASE_URL === "http://127.0.0.1:54199"), []);
   const runDry = useServerFn(dryRunFeed);
   const runQueue = useServerFn(queueFeedForReview);
   const [ics, setIcs] = useState("");
@@ -192,10 +200,13 @@ function IngestPage() {
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={send} disabled={busy || picked.size === 0}>
+              <Button onClick={send} disabled={!isolated || busy || picked.size === 0}>
                 <Send className="mr-2 h-4 w-4" aria-hidden="true" />
                 Send {picked.size} to review queue
               </Button>
+              {!isolated ? <p role="status" className="text-sm text-muted-foreground">
+                Sending is disabled here: preview shares the live review queue. Checking never changes data.
+              </p> : null}
               <p className="text-sm text-muted-foreground">
                 {fresh.length === 0
                   ? "Nothing new in this feed."

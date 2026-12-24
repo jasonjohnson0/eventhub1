@@ -1,15 +1,16 @@
-# Roadmap — Jaco Today tenant brief (2026-12-17)
+# Current work — EventHub preview (2026-12-24)
 
-EventHub is the platform; Jaco Today is one tenant. Platform pages stay untouched.
-Full report: docs/JACO-TODAY-BRIEF-2026-12-17.md
+No publishing or shared-database writes. Evidence: docs/PROGRESS.md.
 
-- [x] 1. Jaco Today profile: colours, tagline, description, areas set.
-- [ ] 1b. Public name/address — waits on Jason's confirmation; logo and hero photo/video — wait on his files.
-- [x] 3. Custom domain: host -> calendar resolution built and checked.
-- [ ] 3b. Bind the real domain — waits on Jason naming it and connecting it in project settings.
-- [x] 5. Area tag on events + filter on the calendar page.
-- [x] 6. Featured flag on events.
-- [x] 7. Newsletter sign-up surfaced per calendar + post-RSVP nudge.
-- [ ] 7b. Confirmation email and weekly roundup sending do not exist yet — waits on Jason's go-ahead.
-- [x] 2. Opt-in immersive page layout; on for Jaco Today.
-- [x] 4. Event ingestion feasibility report (nothing built, by request).
+- [x] Public event photos: guarded file access, cover/gallery fallback, cards/details/tenant views.
+- [x] Maps: real pins only, visible unlocated listings, coordinator diagnostics; no backfill.
+- [x] Tenant browsing/submission/filter/branding tests; area choice and correct approval calendar.
+- [x] Bulk import fixtures: validation, draft saving, Skip/Update duplicates, unticking, cap.
+- [x] Preview iCal dry run; complete pending-review delivery exercised only in isolated fixtures.
+- [x] Safe SEO/embed/privacy tests and WordPress regression checks.
+- [ ] Enable actual feed-to-review delivery — blocked: preview shares production data; needs isolated storage or explicit shared-queue write permission.
+- [ ] Apply category enum expansion — blocked: database writes forbidden in this run (17 UI choices, seven database values).
+- [ ] Anonymous submission photo upload — blocked: existing bucket accepts signed-in users only; needs access-control decision.
+- [ ] Real private-storage photo test — blocked: no stored event-photo files; cannot create one in shared storage.
+- [ ] Email confirmation/roundups, reminders, payments and publishing — blocked by this run's no-outbound/no-live-actions scope.
+- [ ] Jaco Today domain, logo and header media — waits on Jason's domain/media; no domain assignment in this run.

@@ -1,4 +1,9 @@
-# Deploying EventHub to Vercel
+# Archived: former Vercel deployment
+
+> This is historical documentation, not the current deployment procedure.
+> EventHub now runs on Lovable/Cloudflare. Do not follow the Vercel cron or
+> deployment steps for this project; see `docs/PROGRESS.md` for current status.
+> The former configuration is preserved below for reference.
 
 The app is TanStack Start on Nitro. Nitro emits Vercel's Build Output API v3
 (`.vercel/output`), so Vercel serves it directly with no adapter.

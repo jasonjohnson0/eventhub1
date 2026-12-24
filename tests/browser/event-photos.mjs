@@ -82,6 +82,7 @@ await settle();
 imgs = await loaded('img[data-event-image]');
 check('/events: uploaded cover loads on its card', imgs.some((i) => i.ok && i.src?.endsWith('/covers/harvest.png')), JSON.stringify(imgs));
 check('/events: no broken images remain', imgs.every((i) => i.ok), JSON.stringify(imgs));
+check('/events: a gallery-only event uses its photo on the card', imgs.some((i) => i.ok && i.src?.endsWith('/gallery/parade.png') && i.alt === 'Musicians by the river'), JSON.stringify(imgs));
 check('/events: cards without a usable image show the fallback artwork',
   await page.locator('[data-event-image-fallback]').count() >= 2);
 check('/events: every content image has alt text', imgs.every((i) => (i.alt ?? '').trim().length > 0), JSON.stringify(imgs));

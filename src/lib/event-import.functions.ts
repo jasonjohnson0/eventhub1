@@ -205,6 +205,9 @@ const rowSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(20),
   status: z.enum(["draft", "approved"]),
   visibility: z.enum(["public", "unlisted", "private"]),
+}).refine((r) => new Date(r.end_time).getTime() > new Date(r.start_time).getTime(), {
+  message: "End time must be after start time",
+  path: ["end_time"],
 });
 type Row = z.infer<typeof rowSchema>;
 
@@ -216,7 +219,7 @@ async function existingKeys(sb: Sb, coordinatorId: string, starts: string[]): Pr
   const min = new Date(Math.min(...times)).toISOString();
   const max = new Date(Math.max(...times)).toISOString();
   const wanted = new Set(times);
-  for (let from = 0; ; from += 1000) {
+  for (let from = 0; ; ) {
     const { data, error } = await sb
       .from("events")
       .select("id, title, start_time")
@@ -224,12 +227,14 @@ async function existingKeys(sb: Sb, coordinatorId: string, starts: string[]): Pr
       .gte("start_time", min)
       .lte("start_time", max)
       .order("start_time")
+      .order("id")
       .range(from, from + 999);
     if (error) throw new Error(error.message);
     for (const e of data ?? []) {
       if (wanted.has(new Date(e.start_time).getTime())) map.set(duplicateKey(e.title, e.start_time), e.id);
     }
-    if (!data || data.length < 1000) break;
+    if (!data || data.length === 0) break;
+    from += data.length;
   }
   return map;
 }

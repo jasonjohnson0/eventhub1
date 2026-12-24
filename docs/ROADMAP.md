@@ -19,6 +19,30 @@ Last verified: 2026-09-27 (holiday-themes branch, on top of gap-closure); previo
 
 ---
 
+## 2026-12-24 preview checkpoint (not published)
+
+The September status tables below are historical evidence, **not a current
+launch guarantee**. Current deployment and blockers: `docs/PROGRESS.md`.
+No publishing, database writes, outbound messages or live payments were
+performed in the December 24 autonomous run.
+
+| Work | Current status / evidence |
+|---|---|
+| Event photos on public cards/details/tenant views | **Preview complete.** Guarded private-storage address, load failure fallback, alt text, gallery-to-cover fallback. `src/lib/event-image.ts`, `components/event-image.tsx`, `api/public/event-photo.$.ts`; `event-photos` regression. Private/pending media stays hidden. Real gallery-only event checked in preview. |
+| Maps without invented pins | **Preview complete.** Unlocated events remain visible under the map; coordinator coverage diagnostics and explicit pin confirmation. `map-coverage.ts`, `map-coverage.functions.ts`, `map-coverage-panel.tsx`, `events.tsx`; `map-coverage` regression. No backfill. |
+| Jaco Today tenant options | **Preview only.** Immersive branding, area filters, featured strip, newsletter block. Tenant regression verifies opt-in vs classic, scoping and filters. No tenant domain assigned. |
+| Public submission areas + correct calendar on approval | **Preview complete.** Area comes from the chosen calendar; approval retains that calendar rather than the reviewer's. `submit-event.tsx`, `submissions.functions.ts`; `tenant-calendars` regression (fixture approvals only). |
+| Bulk import | **Fixture-verified.** CSV auto mapping, validation, draft batch inserts, Skip/Update duplicates, unticking; `tests/unit/event-import.mjs`, `tests/browser/import-ingest.py`. No real import saving in this run. |
+| iCal feed → review workflow | **Preview dry run only.** New/existing/pending/repeated/past/invalid/cancelled verdicts; full selected-item → pending-review delivery implemented and exercised only in isolated fixtures. Real preview delivery disabled because preview shares the live queue. `docs/FEED_INGESTION.md`. No scheduling or live feed fetching. |
+| Sponsorship campaigns and calendar ad flags | Existing code; mock regression `feed-ad-policy` verifies delivery. Real payments/tracking **unverified**. Ticket purchases, coordinator subscriptions and sponsor purchases are separate flows; no live payment test in this run. |
+| Embeds / WordPress / SEO | Existing script-free embed, URL paging, scoped styles, advertiser tracking preserved; December checks cover tenant scoping, JS-off hostile host, phone width, sitemap, robots and WordPress shortcode. |
+| Email | Sending setup still blocked/unverified; newsletter has no confirmation sender or roundup. Historical "actually email now" and Vercel Cron claims below do not establish current delivery. |
+| Category choices | **Blocked mismatch:** UI offers 17 values, live enum has seven. Manual expansion file exists; no schema write allowed in this run. |
+| Launch | **Blocked by scope.** No publishing; domain/media decisions, sender setup, real payment/storage verification remain. |
+
+
+---
+
 ## ✅ Live
 
 Confirmed working end to end (not just scaffolded) as of the commit above.

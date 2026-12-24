@@ -24,15 +24,17 @@ export const getEventMeta = createServerFn({ method: "GET" })
       )
       .eq("id", data.id)
       .maybeSingle();
-    if (!ev || ev.status !== "approved" || ev.visibility === "unlisted") return null;
+    if (!ev || ev.status !== "approved" || (ev.visibility ?? "public") !== "public") return null;
 
-    const [{ data: details }, { data: profile }] = await Promise.all([
+    const [{ data: details }, { data: profile }, { data: photo }] = await Promise.all([
       sb
         .from("event_details")
         .select("landscape_image_url, portrait_image_url, metadata")
         .eq("event_id", data.id)
         .maybeSingle(),
       sb.from("profiles").select("display_name").eq("id", ev.coordinator_id).maybeSingle(),
+      sb.from("event_photos").select("photo_url, caption").eq("event_id", data.id)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
 
     return {
@@ -47,11 +49,11 @@ export const getEventMeta = createServerFn({ method: "GET" })
       // Uploaded photos resolve to the app's own photo address; share cards
       // need it absolute.
       image: resolveEventImage(
-        (details?.landscape_image_url ?? details?.portrait_image_url ?? null) as string | null,
+        (details?.landscape_image_url ?? details?.portrait_image_url ?? photo?.photo_url ?? null) as string | null,
         (process.env.PUBLIC_SITE_URL ?? "").replace(/\/+$/, ""),
       ),
       imageAlt: ((details?.metadata as { image_alt_text?: string } | null)?.image_alt_text as
         | string
-        | undefined) ?? null,
+        | undefined) ?? photo?.caption ?? null,
     };
   });

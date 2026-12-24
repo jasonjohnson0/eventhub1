@@ -17,3 +17,6 @@
 - Public submission dates and times retain native inputs plus accessible in-page mouse pickers, avoiding reliance on browser-owned popups.
 - Tenant-specific looks are opt-in fields on the coordinator profile read through the public profile RPC, never branches on a slug, so other calendars render unchanged unless they opt in.
 - A calendar's own domain resolves by request host at `/` only, and platform hosts are never claimable or resolvable, so a profile value cannot redirect the platform's home page.
+
+- Serve private event-photo objects through the guarded photo route, never make the bucket public; the route requires a stored photo reference on an approved, non-private event. This keeps pending/private media hidden.
+- Feed ingestion planning is pure; review delivery remains disabled on the shared preview backend and is testable only against the isolated fixture backend. This prevents preview work from writing production data.

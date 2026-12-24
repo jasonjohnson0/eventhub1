@@ -53,6 +53,7 @@ export const getMyMapCoverage = createServerFn({ method: "GET" })
         .in("event_id", ids);
       if (pinError) throw new Error(pinError.message);
       for (const p of (pins ?? []) as { event_id: string; latitude: unknown; longitude: unknown }[]) {
+        if (p.latitude == null || p.longitude == null) continue;
         if (hasPin({ latitude: Number(p.latitude), longitude: Number(p.longitude) })) pinnedIds.add(p.event_id);
       }
     }

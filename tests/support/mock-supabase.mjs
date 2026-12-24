@@ -306,6 +306,7 @@ const EVENT_LOCATIONS = [
 const PIN_LOG = [];
 const GEOCODE_LOG = [];
 const EVENT_PHOTOS = [
+  { id: 'ph-2', event_id: 'e5', photo_url: photoUrl('gallery/parade.png'), caption: 'Musicians by the river', created_at: '2026-01-01T00:00:00Z' },
   { id: 'ph-1', event_id: 'aaaaaaaa-1111-4111-8111-111111111111', photo_url: photoUrl('gallery/parade.png'), caption: 'The parade route', created_at: '2026-01-01T00:00:00Z' },
 ];
 const STORED_OBJECTS = new Set(['covers/harvest.png', 'covers/draft.png', 'covers/private.png', 'gallery/parade.png', 'submissions/pending.png']);
@@ -815,11 +816,13 @@ function handle(req, res) {
   }
   if (path === '/rest/v1/event_photos' && req.method === 'GET') {
     const one = parseEq(url.search, 'event_id');
+    const ids = parseIn(url.search, 'event_id');
     const like = parseLike(url.search, 'photo_url');
     let rows = EVENT_PHOTOS;
+    if (ids) rows = rows.filter((d) => ids.includes(d.event_id));
     if (one) rows = rows.filter((d) => d.event_id === one);
     if (like) rows = rows.filter((d) => like.test(d.photo_url));
-    return send(rows);
+    return send(wantsObject ? (rows[0] ?? null) : rows);
   }
 
   if (path === '/rest/v1/events') {
@@ -850,14 +853,12 @@ function handle(req, res) {
     if (req.method === 'POST') {
       let body = {};
       try { body = JSON.parse(req.__body || '{}'); } catch {}
-      const row = {
+      const rows = (Array.isArray(body) ? body : [body]).map((b) => ({
         id: `90000000-0000-4000-8000-${String(nextEventId++).padStart(12, '0')}`,
-        status: 'approved',
-        tags: [],
-        ...body,
-      };
-      EVENTS.push(row);
-      return send(wantsObject ? row : [row]);
+        status: 'approved', tags: [], ...b,
+      }));
+      EVENTS.push(...rows);
+      return send(wantsObject ? rows[0] : rows);
     }
     // Only filter on visibility when the caller actually asked for it (spec
     // 04's public-listing queries do; a direct single-event fetch, e.g. the
@@ -870,15 +871,16 @@ function handle(req, res) {
     // caller never would -- respect an explicit filter when one is given
     // rather than hardcoding approved-only unconditionally.
     const statusFilter = parseEq(url.search, 'status');
+    const statuses = parseIn(url.search, 'status');
     // A direct-by-id lookup (adminRestoreEvent's own read-before-write, or
     // getEvent()) is never status-filtered by default either -- same
     // reasoning as the visibility comment above, and the actual callers
     // agree: adminRestoreEvent explicitly looks up an event *because* it
     // expects status='removed', so defaulting the lookup to approved-only
     // would make every restore see a false "not found".
-    let rows = statusFilter
+    let rows = statuses ? EVENTS.filter((e) => statuses.includes(e.status)) : statusFilter
       ? EVENTS.filter((e) => e.status === statusFilter)
-      : id
+      : id || ((url.searchParams.get('select') ?? '') === 'id,title,start_time' && rlsIdentity().sub)
         ? EVENTS
         : EVENTS.filter((e) => e.status === 'approved');
     if (coordinator) rows = rows.filter((e) => e.coordinator_id === coordinator);
@@ -887,7 +889,16 @@ function handle(req, res) {
     // Private events: only the coordinator, admins and accepted guests.
     const who = rlsIdentity();
     rows = rows.filter((e) => canReadEvent(e, who));
+    for (const field of ['start_time', 'end_time']) {
+      for (const value of url.searchParams.getAll(field)) {
+        if (value.startsWith('gte.')) rows = rows.filter((e) => e[field] >= value.slice(4));
+        if (value.startsWith('lte.')) rows = rows.filter((e) => e[field] <= value.slice(4));
+      }
+    }
     rows = rows.slice().sort((a, b) => a.start_time.localeCompare(b.start_time));
+    const offset = Number(url.searchParams.get('offset') || 0);
+    const limit = Number(url.searchParams.get('limit') || rows.length);
+    rows = rows.slice(offset, offset + limit);
     return send(wantsObject ? (rows[0] ?? null) : rows);
   }
 
@@ -1194,9 +1205,14 @@ function handle(req, res) {
     const who = rlsIdentity();
     const id = parseEq(url.search, 'id');
     const status = parseEq(url.search, 'status');
+    const coordinator = parseEq(url.search, 'coordinator_id');
     let rows = SUBMISSIONS.filter((r) => who.service || isAdmin(who.sub) || r.coordinator_id === who.sub);
     if (id) rows = rows.filter((r) => r.id === id);
     if (status) rows = rows.filter((r) => r.status === status);
+    if (coordinator) rows = rows.filter((r) => r.coordinator_id === coordinator);
+    const from = Number(url.searchParams.get('offset') || 0);
+    const count = Number(url.searchParams.get('limit') || rows.length);
+    rows = rows.slice(from, from + count);
     if (req.method === 'PATCH') {
       let body = {};
       try { body = JSON.parse(req.__body || '{}'); } catch {}

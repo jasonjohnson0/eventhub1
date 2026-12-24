@@ -178,7 +178,7 @@ async function enrich(ids: string[]) {
   const coords = new Map<string, { lat: number; lng: number }>();
   if (!ids.length) return { images, alts, counts, organizers, coords };
 
-  const [detailsRes, rsvpRes, orgRes, locRes] = await Promise.all([
+  const [detailsRes, rsvpRes, orgRes, locRes, photoRes] = await Promise.all([
     supabase.from("event_details").select("event_id, landscape_image_url, portrait_image_url, metadata").in("event_id", ids),
     // event_rsvps' own RLS only lets a caller read their own row (or an
     // event's staff/admin see everyone's), so a direct count here read as zero
@@ -190,6 +190,7 @@ async function enrich(ids: string[]) {
     (supabase as any).rpc("get_event_rsvp_counts_bulk", { p_event_ids: ids }),
     supabase.from("event_organizers").select("event_id, organizers(name)").in("event_id", ids),
     supabase.from("event_locations").select("event_id, latitude, longitude").in("event_id", ids),
+    supabase.from("event_photos").select("event_id, photo_url, caption").in("event_id", ids).order("created_at", { ascending: false }),
   ]);
 
   for (const d of detailsRes.data ?? []) {
@@ -198,6 +199,15 @@ async function enrich(ids: string[]) {
     images.set(d.event_id, resolveEventImage(d.landscape_image_url ?? d.portrait_image_url));
     const alt = (d.metadata as { image_alt_text?: unknown } | null)?.image_alt_text;
     if (typeof alt === "string" && alt.trim()) alts.set(d.event_id, alt.trim());
+  }
+  // No cover? An approved event's gallery photo can still illustrate its card.
+  // Only ids already returned by the public events query are enriched here.
+  for (const p of photoRes.data ?? []) {
+    if (images.get(p.event_id)) continue;
+    const image = resolveEventImage(p.photo_url);
+    if (!image) continue;
+    images.set(p.event_id, image);
+    if (p.caption?.trim()) alts.set(p.event_id, p.caption.trim());
   }
   for (const r of (rsvpRes.data ?? []) as { event_id: string; going: number }[]) {
     counts.set(r.event_id, r.going);

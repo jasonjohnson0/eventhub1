@@ -46,7 +46,7 @@ Items are logged in the order they were finished.
   (`submissions.functions.ts` signs it only for rows the reviewer's own access
   already returned); the submit form previews the picked file locally.
 - Tests: `tests/unit/event-image.mjs` PASS; `tests/browser/event-photos.mjs`
-  PASS (33 checks: who can load a photo, feed, photo view, `/events`, event
+  PASS (who can load a photo, feed, photo view, `/events`, event
   page, share image, 390px, embed). Regression: `coordinator-page`,
   `event-detail`, `embed-endpoint`, `submit-event` PASS.
 - Preview: `/events`, `/c/jaco-today`, any `/events/<id>`. With no uploaded
@@ -84,6 +84,131 @@ Items are logged in the order they were finished.
   preview with a real account; covered by the mock-backend test).
 - Test-only hook: `GEOCODER_URL` lets the test runner point the address lookup
   at a local stand-in; unset everywhere else.
+
+
+### Item 3 — Tenant browsing, submission, filters and branding (DONE, preview)
+
+- `submit-event.tsx`: area picker uses only the chosen calendar's own area
+  list; a calendar with no areas shows no picker. `submissions.server.ts` /
+  `submissions.functions.ts` validate the area against that calendar, store it
+  in the existing submission JSON, and carry it onto the approved event.
+- Fixed an actual cross-tenant fault in `approveSubmission`: it used the
+  reviewer's account as the new event's calendar. Now it uses the calendar the
+  submission was sent to. **Only fixture approvals were exercised. No real
+  submissions were reviewed.**
+- `tests/browser/tenant-calendars.mjs` PASS: opt-in immersive look and colours,
+  another calendar unchanged, per-calendar event scoping across views, area +
+  text filters, invalid areas, featured not sponsored, mobile layout,
+  submission routing + pending state, area carried through approval by an
+  admin who owns another calendar. No domain was assigned.
+- Preview read-only: `/c/jaco-today?view=list&area=Marianna` renders its own
+  header + filter; `/submit-event?c=jaco-today` offers 10 areas plus "not sure";
+  `/c/dothan-weekend` has no immersive header. Regression: `submit-event`,
+  `coordinator-page`, `feed-ad-policy`, `admin-moderation` PASS.
+- Known blocker confirmed (not changed): the live database's category enum
+  still accepts only the original seven values, while code offers 17
+  (`categories.ts`; manual migration `20261010000000_expand_event_categories.sql`
+  exists but the live enum has no `music`, etc.). Saving those newer categories
+  can fail until that separate schema change is permitted. No migration was run.
+
+### Item 4 — Import and moderation fixture regressions (DONE, preview)
+
+- Kept fixtures in `tests/fixtures/import/events.csv` and
+  `community-feed.ics`, with a date-token loader (`tests/support/fixtures.mjs`).
+- `tests/unit/event-import.mjs` PASS: auto mapping, quoted fields, workspace
+  timezone, flexible dates, missing end, row errors, duplicate keys, 500 cap.
+- `tests/browser/import-ingest.py` PASS (Python Chromium, isolated test
+  backend): CSV → mapping → validation → saves 3 drafts from a 6-row fixture,
+  skips the in-file repeat and 2 invalid rows; re-import creates no events.
+  Moderation round-trip is covered by `tenant-calendars` above.
+- Fixed server validation: reversed start/end is rejected by the import
+  request validator. Duplicate lookups now page by the number actually
+  returned and use a stable id tie-breaker (`event-import.functions.ts`).
+- The mock backend now supports array inserts, ranges and draft duplicate
+  lookups — older tests didn't exercise an actual batch insert at all.
+- Preview: `/coordinator/import` (signed in); real saving NOT exercised,
+  because this run permits no writes to the shared live database.
+
+### Item 5 — iCal → review workflow, dry-run only (DONE with safety limit)
+
+- `/coordinator/ingest`: upload or paste .ics text, check each candidate, see
+  why it is new / on calendar / already in review / repeated / old / invalid;
+  cancelled listings are left out; recurrence and TZID reused from the
+  existing parser. Nothing runs on a timer, and nothing fetches a real feed.
+- Pure planner: `src/lib/feed-ingest.ts`; authenticated operations:
+  `feed-ingest.functions.ts`; own-calendar lookup: `workspace.server.ts`;
+  preview-address classifier: `preview-host.ts`. Link on Import appears only
+  in preview. Published addresses cannot use either operation.
+- **Actual preview is dry-run-only.** Sending into the review queue is
+  disabled in the preview UI and rejected server-side unless running against
+  the isolated fixture backend. Preview shares the live queue: enabling a
+  real send would violate Jason's no-production-writes constraint. Fixtures
+  exercise selection → pending queue → repeat check; nothing is published.
+- `tests/unit/feed-ingest.mjs` PASS: matching calendar and pending entries,
+  in-feed duplicates, past/cancelled/invalid, TZID, recurrence, pending-only
+  payload, repeat run, preview vs published/lookalike hosts.
+  `tests/browser/import-ingest.py` PASS: dry run writes nothing; selected 4
+  items queue as pending in fixtures only; repeat check recognises them;
+  no published events; 390px no overflow.
+- To enable real delivery later: supply an isolated preview database or
+  explicitly permit writes to the shared review queue. Live scheduling,
+  public feed URL fetching and Facebook connection remain unbuilt/blocked.
+
+
+
+### Item 6 — Safe backlog: photos, SEO, embeds and launch truth (DONE, preview)
+
+- Gallery-only events now supply their first gallery photo to cards, the
+  public detail-page cover and share metadata (`queries/events.ts`,
+  `events.$id.tsx`, `event-meta.functions.ts`); before, all cards had no image
+  because there were no `event_details` covers. Checked a real preview event:
+  `/events/41bb5abc-a663-477e-9c43-7c61e13192bf` (Jackson County Sprint
+  Triathlon) now has a **loaded** gallery photo as its cover, with the caption
+  as alt text and a share image. No event/photo records were changed.
+- Tightened photo reference matching to this project's exact storage address.
+  Newer metadata code explicitly excludes private/unlisted events and adds
+  `noindex` when no public metadata exists; share images include Twitter.
+- `tests/browser/seo-embed.py` PASS: sitemap parses, both fixture calendars
+  listed, unlisted/private tooling absent, no invented lastmod; robots points
+  to sitemap; all five embed views stay script-free and tenant-scoped; no-JS
+  hostile host still displays cards and real links; 390px no sideways scroll.
+- WordPress: `test-wp-plugin.php` PASS (24 checks) against the fixture app,
+  using local PHP. No plugin code or downloadable archive changed.
+- Unit suite: all 19 `tests/unit/*.mjs` PASS. Existing privacy regressions
+  `private-events` and `private-event-access` PASS; photo/event/embed regressions
+  PASS after the gallery fallback.
+- `docs/ROADMAP.md`: added a preview checkpoint rather than rewriting the
+  historical September entries. `docs/DEPLOY_VERCEL.md` now marked historical;
+  the retired configuration was preserved. Feed run instructions:
+  `docs/FEED_INGESTION.md`.
+- A combined regression pass initially failed because I inadvertently ran a
+  second fixture-writing suite against the same stand-in backend concurrently.
+  Evidence: `submit-event` saw the feed test's Pending Picnic row, and the
+  second import saw drafts from the first import. No app failure or live data
+  was involved. The runner now restarts the fixture backend between suites
+  (`tests/run.sh`); no overlapping fixture-writing suites are used in the final
+  pass. `import-ingest` passed alone, including Update existing + unticking.
+- Independent code review: **0 critical, 0 high** findings. No production
+  policy was widened. No database migration, scheduling, moderation decision,
+  payment, outbound message, domain assignment or publication in this run.
+
+### Remaining safe-queue blockers / next checkpoint
+
+1. Real feed delivery: needs isolated preview data or explicit permission to
+   write the shared live review queue. Actual preview remains dry-run-only.
+2. New categories: requires the existing enum expansion migration; blocked by
+   no-database-writes scope. Do not silently substitute category values.
+3. Anonymous image uploads: existing signed-in-only upload policy blocks
+   them; needs an access-control decision. No bucket/policy changes made.
+4. Private-storage end-to-end check: no uploaded event photos exist in shared
+   storage; creating one is prohibited here. Guarded delivery tested in fixtures.
+5. Sender domain/email configuration, scheduled ingestion/reminders, live
+   payment tests and publishing are deliberately skipped. Logo/header media
+   and any Jaco Today domain wait on Jason; no stand-ins or domains assigned.
+6. Existing broader backlog (two-way sync, general outbound webhooks, SMS,
+   guest checkout, payouts) is outside the safe queue for this run. Newsletter
+   confirmation/roundup delivery cannot be completed without outbound setup.
+
 
 ---
 

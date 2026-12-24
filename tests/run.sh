@@ -79,7 +79,30 @@ if [ "$WHICH" = "all" ] || [ "$WHICH" = "browser" ]; then
   done
 
   export APP_URL="http://127.0.0.1:$APP_PORT" MOCK_URL="http://127.0.0.1:$MOCK_PORT"
-  for f in tests/browser/*.mjs; do want "$f" || continue; run "browser/$(basename "$f")" node "$f"; done
+  # Each suite gets fresh fixture data: import and moderation tests write to
+  # the stand-in backend, never to the shared live database.
+  fresh_mock() {
+    kill "$mock_pid" 2>/dev/null; wait "$mock_pid" 2>/dev/null || true
+    node tests/support/mock-supabase.mjs "$MOCK_PORT" >/tmp/eh-mock.log 2>&1 &
+    mock_pid=$!
+    for _ in $(seq 1 30); do
+      curl -sf "http://127.0.0.1:$MOCK_PORT/__submissions" -o /dev/null && return
+      sleep 1
+    done
+  }
+  for f in tests/browser/*.mjs; do
+    want "$f" || continue
+    fresh_mock
+    run "browser/$(basename "$f")" node "$f"
+  done
+  for f in tests/browser/*.py; do
+    want "$f" || continue
+    fresh_mock
+    name="$(basename "$f" .py)"
+    mkdir -p "/tmp/browser/$name"
+    cp "$f" "/tmp/browser/$name/check.py"
+    run "browser/$(basename "$f")" python3 -u "/tmp/browser/$name/check.py"
+  done
 
   # The WordPress plugin fetches the embed over HTTP, so it needs the app up too.
   command -v php >/dev/null && want wordpress-plugin && \

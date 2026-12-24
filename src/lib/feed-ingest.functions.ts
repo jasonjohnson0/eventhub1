@@ -23,47 +23,59 @@ function requirePreview() {
   }
 }
 
-async function pageAll<T>(run: (from: number, to: number) => Promise<{ data: T[] | null; error: { message: string } | null }>) {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await run(from, from + 999);
+/** Visit one page at a time: growing collections never sit in memory here.
+ *  Only the compact duplicate keys needed by the plan survive the page. */
+async function visitPages<T>(
+  run: (from: number, to: number) => Promise<{ data: T[] | null; error: { message: string } | null }>,
+  visit: (row: T) => void,
+) {
+  for (let from = 0; ; ) {
+    const { data, error } = await run(from, from + 499);
     if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) return out;
+    if (!data || data.length === 0) return;
+    for (const row of data) visit(row);
+    from += data.length;
   }
 }
 
-/** Everything the plan is compared against, read with the caller's own access. */
-async function existing(sb: Sb, coordinatorId: string) {
-  const fromIso = new Date(Date.now() - 24 * 3_600_000).toISOString();
-  const events = await pageAll<{ id: string; title: string; start_time: string }>((from, to) =>
-    sb
-      .from("events")
-      .select("id, title, start_time")
-      .eq("coordinator_id", coordinatorId)
-      .gte("end_time", fromIso)
-      .order("start_time")
-      .order("id")
-      .range(from, to),
-  );
-  const pending = await pageAll<{ id: string; event_data: { title?: string; start_time?: string } | null }>((from, to) =>
-    sb
-      .from("event_submissions")
-      .select("id, event_data")
-      .eq("coordinator_id", coordinatorId)
-      .eq("status", "pending")
-      .order("submitted_at")
-      .order("id")
-      .range(from, to),
-  );
-  const calendarKeys = new Set(events.map((e) => duplicateKey(e.title, e.start_time)));
+/** Everything the plan is compared against, read with the caller's own access.
+ *  Limit keys retained to the feed's candidates (at most 500), not the whole
+ *  calendar or queue; all pages are still checked. */
+async function existing(sb: Sb, coordinatorId: string, wanted: ReadonlySet<string>) {
+  const calendarKeys = new Set<string>();
   const reviewKeys = new Set<string>();
-  for (const p of pending) {
-    const t = p.event_data?.title;
-    const s = p.event_data?.start_time;
-    if (t && s && !Number.isNaN(new Date(s).getTime())) reviewKeys.add(duplicateKey(t, s));
-  }
+  const fromIso = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  await visitPages<{ id: string; title: string; start_time: string }>(
+    (from, to) => sb.from("events").select("id, title, start_time")
+      .eq("coordinator_id", coordinatorId).gte("end_time", fromIso)
+      .order("start_time").order("id").range(from, to),
+    (e) => {
+      const key = duplicateKey(e.title, e.start_time);
+      if (wanted.has(key)) calendarKeys.add(key);
+    },
+  );
+  await visitPages<{ id: string; event_data: { title?: string; start_time?: string } | null }>(
+    (from, to) => sb.from("event_submissions").select("id, event_data")
+      .eq("coordinator_id", coordinatorId).eq("status", "pending")
+      .order("submitted_at").order("id").range(from, to),
+    (p) => {
+      const t = p.event_data?.title;
+      const s = p.event_data?.start_time;
+      if (t && s && !Number.isNaN(new Date(s).getTime())) {
+        const key = duplicateKey(t, s);
+        if (wanted.has(key)) reviewKeys.add(key);
+      }
+    },
+  );
   return { calendarKeys, reviewKeys };
+}
+
+async function checkedPlan(sb: Sb, coordinatorId: string, ics: string, zone: string) {
+  const now = new Date();
+  const base = planIngest({ icsText: ics, zone, now });
+  const wanted = new Set(base.items.filter((i) => i.start_time).map((i) => duplicateKey(i.title, i.start_time!)));
+  const keys = await existing(sb, coordinatorId, wanted);
+  return planIngest({ icsText: ics, zone, now, ...keys });
 }
 
 export type FeedDryRun = { calendar: string; timezone: string; plan: IngestPlan };
@@ -78,8 +90,7 @@ export const dryRunFeed = createServerFn({ method: "POST" })
     const sb = context.supabase as Sb;
     const ws = await ownWorkspace(sb, context.userId);
     if (!ws) throw new Error("Finish setting up your calendar before checking a feed.");
-    const keys = await existing(sb, ws.coordinator_id);
-    return { calendar: ws.name, timezone: ws.timezone, plan: planIngest({ icsText: data.ics, zone: ws.timezone, ...keys }) };
+    return { calendar: ws.name, timezone: ws.timezone, plan: await checkedPlan(sb, ws.coordinator_id, data.ics, ws.timezone) };
   });
 
 export type FeedQueueResult = { queued: number; skipped: number; failed: number };
@@ -100,14 +111,20 @@ export const queueFeedForReview = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<FeedQueueResult> => {
     requirePreview();
+    // Preview and published app share a database. This run may not write live
+    // data: queue delivery is exercised only against the isolated test backend.
+    // The actual preview stays dry-run-only until separate storage is supplied.
+    if (!(import.meta.env.DEV && process.env.EVENTHUB_TEST_RUN === "1" &&
+      process.env.SUPABASE_URL === "http://127.0.0.1:54199")) {
+      throw new Error("Preview is dry-run only: sending is disabled because it shares the live review queue.");
+    }
     const sb = context.supabase as Sb;
     const ws = await ownWorkspace(sb, context.userId);
     if (!ws) throw new Error("Finish setting up your calendar before importing a feed.");
     const email = typeof context.claims?.email === "string" ? context.claims.email : null;
     if (!email) throw new Error("Your account has no email address to record as the sender.");
 
-    const keys = await existing(sb, ws.coordinator_id);
-    const plan = planIngest({ icsText: data.ics, zone: ws.timezone, ...keys });
+    const plan = await checkedPlan(sb, ws.coordinator_id, data.ics, ws.timezone);
     const wanted = new Set(data.keys);
     const chosen = plan.items.filter((i) => wanted.has(i.key));
     const fresh = chosen.filter((i) => i.verdict === "new").slice(0, MAX_QUEUE_PER_RUN);

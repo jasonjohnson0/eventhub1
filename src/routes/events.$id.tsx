@@ -71,6 +71,7 @@ export const Route = createFileRoute("/events/$id")({
         meta: [
           { title: "Event — EventHub" },
           { name: "description", content: "Event details on EventHub." },
+          { name: "robots", content: "noindex" },
         ],
       };
     }
@@ -104,6 +105,7 @@ export const Route = createFileRoute("/events/$id")({
         { property: "og:description", content: description },
         { property: "og:url", content: url },
         ...(m.image ? [{ property: "og:image", content: m.image }] : []),
+        ...(m.image ? [{ name: "twitter:image", content: m.image }] : []),
         ...(m.image && m.imageAlt ? [{ property: "og:image:alt", content: m.imageAlt }] : []),
         { name: "twitter:card", content: m.image ? "summary_large_image" : "summary" },
         { name: "twitter:title", content: title },
@@ -425,10 +427,10 @@ function PublicEventDetail() {
         setData({
           event: ev,
           image:
-            detailsRes.data?.landscape_image_url ?? detailsRes.data?.portrait_image_url ?? null,
+            detailsRes.data?.landscape_image_url ?? detailsRes.data?.portrait_image_url ?? photosRes.data?.[0]?.photo_url ?? null,
           imageAlt:
             ((detailsRes.data?.metadata as { image_alt_text?: string } | null)
-              ?.image_alt_text as string | undefined) ?? null,
+              ?.image_alt_text as string | undefined) ?? photosRes.data?.[0]?.caption ?? null,
           photos: photosRes.data ?? [],
           goingCount: (rsvpCountsRes.data?.[0]?.going as number | undefined) ?? 0,
           // biome-ignore lint/suspicious/noExplicitAny: profile may not exist

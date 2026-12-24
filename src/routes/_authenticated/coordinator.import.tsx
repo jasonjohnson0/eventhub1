@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { isPreviewHost } from "@/lib/preview-host";
 import { toast } from "sonner";
 import { Download, FileUp, Link2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,11 @@ export const Route = createFileRoute("/_authenticated/coordinator/import")({
     meta: [
       { title: "Import events — EventHub" },
       { name: "description", content: "Add many events at once from a spreadsheet (CSV) or an iCal calendar." },
+      { property: "og:title", content: "Import events — EventHub" },
+      { property: "og:description", content: "Preview and validate spreadsheet or calendar events before importing into your own calendar." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
     ],
   }),
   component: ImportPage,
@@ -59,6 +65,8 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const NONE = "__none";
 
 function ImportPage() {
+  const [previewOnly, setPreviewOnly] = useState(false);
+  useEffect(() => setPreviewOnly(isPreviewHost(window.location.hostname)), []);
   const [ctx, setCtx] = useState<Awaited<ReturnType<typeof getImportContext>> | undefined>(undefined);
   const [step, setStep] = useState<Step>("source");
   const [table, setTable] = useState<string[][] | null>(null);

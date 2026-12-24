@@ -60,7 +60,7 @@ export function EventCardPublic({
   /** Miles from the visitor's searched location, when a location filter is on. */
   distance?: number | null;
   /** True when the event has no pinned coordinates and is shown under a
-   *  location filter anyway -- its location text is all we have. */
+   *  location filter anyway — no distance is claimed for it. */
   approximate?: boolean;
 }) {
   const date = new Date(event.start_time);
@@ -143,7 +143,7 @@ export function EventCardPublic({
           {approximate && (
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4 shrink-0 text-amber-500" />
-              <span className="text-amber-700">Approximate location — confirm with the organizer</span>
+              <span className="text-amber-700">No map location — confirm the venue with the organizer</span>
             </div>
           )}
           <div className="flex items-center gap-2">

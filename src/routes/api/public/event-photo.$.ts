@@ -23,8 +23,11 @@ export const Route = createFileRoute("/api/public/event-photo/$")({
         const db = supabaseAdmin as any;
         // `_` is a single-character wildcard in LIKE, so matches are re-checked below.
         const pattern = `%/event-photos/${path}`;
-        const owns = (url: unknown) =>
-          typeof url === "string" && (url.split("?")[0] ?? "").endsWith(`/event-photos/${path}`);
+        const storage = (process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
+        const owns = (url: unknown) => typeof url === "string" &&
+          ["public", "sign", "authenticated"].some((mode) =>
+            (url.split("?")[0] ?? "") === `${storage}/storage/v1/object/${mode}/event-photos/${path}`,
+          );
 
         const [land, port, gallery] = await Promise.all([
           db.from("event_details").select("event_id, landscape_image_url").like("landscape_image_url", pattern).limit(20),

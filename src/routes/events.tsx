@@ -13,7 +13,7 @@ import { fetchEvents, addDays, startOfWeek, distanceMiles, type CalendarEvent } 
 import { geolocateIpServer } from "@/lib/geocode.functions";
 import { GeoFilter, type GeoState } from "@/components/geo-filter";
 import { UnlocatedEvents } from "@/components/unlocated-events";
-import { coverageSummary, splitByPin } from "@/lib/map-coverage";
+import { coverageSummary, splitByPin, hasPin } from "@/lib/map-coverage";
 import { MonthView } from "@/components/CalendarViews/MonthView";
 import { WeekView } from "@/views/WeekView";
 import { PhotoView } from "@/views/PhotoView";
@@ -222,8 +222,7 @@ function EventsPage() {
     if (!geoActive) return { filtered: baseFiltered, effectiveRadius: null as number | null };
     const lat = geo.lat as number;
     const lng = geo.lng as number;
-    const pinned = baseFiltered.filter((e) => e.latitude != null && e.longitude != null);
-    const unpinned = baseFiltered.filter((e) => e.latitude == null || e.longitude == null);
+    const { located: pinned, unlocated: unpinned } = splitByPin(baseFiltered);
     const ladder = [...new Set([geo.radius, 50, 100])].sort((a, b) => a - b);
     let radius: number | null = null;
     let within: CalendarEvent[] = [];
@@ -368,7 +367,7 @@ function EventsPage() {
             {effectiveRadius === null
               ? "showing the nearest events anywhere in the country, closest first."
               : `we widened the search to ${effectiveRadius} miles.`}{" "}
-            Events without a pinned location are included too, marked approximate.
+            Events without a map location are included too, with their location text.
             <div className="mt-3">
               <Button asChild variant="outline" size="sm">
                 <Link to="/submit-event">No events near you yet? Add one</Link>
@@ -580,11 +579,11 @@ function EventsPage() {
                 event={ev}
                 index={i}
                 distance={
-                  geoActive && ev.latitude != null && ev.longitude != null
+                  geoActive && hasPin(ev) && ev.latitude != null && ev.longitude != null
                     ? distanceMiles(geo.lat as number, geo.lng as number, ev.latitude, ev.longitude)
                     : null
                 }
-                approximate={geoActive && (ev.latitude == null || ev.longitude == null)}
+                approximate={geoActive && !hasPin(ev)}
               />
             ))}
           </div>
