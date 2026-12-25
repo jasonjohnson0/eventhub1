@@ -76,8 +76,11 @@ const browser = await chromium.launch({
     // 1:00 PM CDT. If the chip silently converted to the Honolulu viewer's
     // own zone instead (the exact bug spec 03 exists to prevent), it would
     // read 8:00 AM.
-    check('the chip shows the event-zone time (1:00 PM CDT), not the viewer-zone conversion',
-      /1:00\s?PM/.test(chipTitle), chipTitle);
+    // 18:00 UTC is 1:00 PM in Chicago during daylight time and 12:00 PM in
+    // winter; either is the event's own clock. (This check used to assume
+    // daylight time and failed every winter.)
+    check('the chip shows the event-zone time (1:00 PM CDT or 12:00 PM CST), not the viewer-zone conversion',
+      /1:00\s?PM CDT|12:00\s?PM CST/.test(chipTitle), chipTitle);
     check('the chip does not silently convert to the Honolulu viewer\'s own local hour',
       !/8:00\s?AM/.test(chipTitle), chipTitle);
   }
@@ -217,10 +220,13 @@ const browser = await chromium.launch({
     check('picking it updates the field', (await trigger.getAttribute('data-timezone-picker')) === 'Europe/London',
       await trigger.getAttribute('data-timezone-picker'));
     await trigger.click();
-    await page.keyboard.type('CDT');
+    // Chicago's abbreviation today: CDT in summer, CST in winter.
+    const chicagoAbbr = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', timeZoneName: 'short' })
+      .formatToParts(new Date()).find((x) => x.type === 'timeZoneName').value;
+    await page.keyboard.type(chicagoAbbr);
     await page.waitForTimeout(300);
     const byAbbr = await page.locator('[cmdk-item]').allInnerTexts();
-    check('searching by abbreviation ("CDT") finds America/Chicago', byAbbr.some((o) => o.includes('America/Chicago')), byAbbr.slice(0, 5).join(' | '));
+    check(`searching by abbreviation ("${chicagoAbbr}") finds America/Chicago`, byAbbr.some((o) => o.includes('America/Chicago')), byAbbr.slice(0, 5).join(' | '));
     await page.keyboard.press('Escape');
   }
   check('no uncaught errors', errs.length === 0, errs.slice(0, 3).join('; '));

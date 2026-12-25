@@ -108,9 +108,14 @@ or plain in-memory data; "REAL" means the actual preview, read-only.
 - Unit: all 22 `tests/unit/*.mjs` PASS (19 earlier + feed-review-queue,
   category-support, submission-draft).
 - Browser, new suites run alone: feed-practice PASS, guest-submission-photos
-  PASS. Full browser pass (all suites, fresh fixtures per suite): **started,
-  result pending** at the time of this entry — see the note added below it
-  when it finishes.
+  PASS. Full browser pass (all 35 suites, fresh fixtures per suite, 7m22s):
+  34 PASS, 1 FAIL — `timezone-display`. Cause: two of its checks assumed
+  daylight time ("1:00 PM CDT", searching "CDT"); in December Chicago is on
+  CST and the app's "12:00 PM CST" is correct. No app code involved; the
+  suite was not part of the earlier 13-suite pass. Checks made season-aware;
+  rerun alone: PASS. So every suite has passed on current code, though not
+  in one single uninterrupted run.
+- Independent code review of this entry's changes: 0 critical, 0 high.
 - Build check: OK after the last source change.
 
 ### Remaining dependencies (unchanged unless noted)
