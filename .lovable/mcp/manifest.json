@@ -13,7 +13,7 @@
     "server": {
       "name": "eventhub",
       "version": "0.1.0",
-      "title": "EventHub"
+      "title": "EventHawk"
     },
     "tools": [
       {
