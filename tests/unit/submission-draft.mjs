@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { parseDraft, serializeDraft, draftHasText, photoProblem, DRAFT_FIELDS } from '../../src/lib/submission-draft.ts';
+const fields = { submitted_by_email: 'a@b.co', contact_name: 'Ann', title: 'Fish Fry', description: 'Line 1\nLine 2', location: 'Dock', category: 'social', date: '2027-05-01', start: '18:00', end: '' };
+const draft = { fields, calendar: 'jaco-today', area: 'Marianna' };
+assert.deepEqual(parseDraft(serializeDraft(draft)), draft, 'what was typed comes back exactly');
+assert.equal(serializeDraft({ ...draft, fields: { ...fields, hp: 'bot', imageUrl: 'x' } }).includes('bot'), false, 'only the listed text fields are kept');
+assert(!DRAFT_FIELDS.includes('hp') && !DRAFT_FIELDS.includes('imageAlt'));
+for (const bad of [null, '', '{oops', '[]', '{"v":2,"fields":{}}', '{"v":1}', 'null']) assert.equal(parseDraft(bad), null, String(bad));
+const empty = { fields: Object.fromEntries(DRAFT_FIELDS.map((f) => [f, f === 'category' ? 'other' : ''])), calendar: null, area: '' };
+assert.equal(draftHasText(empty), false);
+assert.equal(parseDraft(serializeDraft(empty)), null, 'an untouched form is not offered back');
+const odd = parseDraft(JSON.stringify({ v: 1, fields: { title: 'x'.repeat(500), date: 'tomorrow', start: '6pm', end: 7 }, calendar: 'Not A Slug!', area: 5 }));
+assert.equal(odd.fields.title.length, 160); assert.equal(odd.fields.date, ''); assert.equal(odd.fields.start, ''); assert.equal(odd.fields.end, '');
+assert.equal(odd.calendar, null); assert.equal(odd.area, '');
+for (const r of ['signed_out', 'not_image', 'too_large', 'failed']) assert(photoProblem(r).includes('Everything you typed is still here'), r);
+console.log('PASS submission draft: text round trip, no hidden or photo fields kept, damaged copies ignored, photo messages keep the form');

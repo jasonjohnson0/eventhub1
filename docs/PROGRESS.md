@@ -12,6 +12,119 @@ How to add an entry: copy the headings of the latest entry, re-check each claim
 ---
 
 
+
+## 2026-12-25 — Remaining blockers, offline-safe parts (preview only)
+
+Scope: existing project code and the local test stand-in only. **Not
+published.** No shared database or storage writes, no migration, no permission
+change, no outbound message, no external call, nothing installed.
+"SIMULATED" below means the local stand-in backend (`tests/support/mock-supabase.mjs`)
+or plain in-memory data; "REAL" means the actual preview, read-only.
+
+### 1. Practice review queue for feed checks (DONE, preview; simulated)
+
+- `src/lib/feed-review-queue.ts` (new, pure): a practice queue that is plain
+  data kept in the coordinator's browser tab. `practiceSend`, `applyPractice`,
+  `clearPractice`, `parsePracticeQueue`, plus `chooseForDelivery`, now shared
+  with the guarded server send so both pick items the same way. The file has
+  no function that can reach a database, storage or the network.
+- `src/routes/_authenticated/coordinator.ingest.tsx`: **Practise sending**,
+  "Make the first one fail", a "Practice queue for <calendar>" list
+  (Pending (practice)), Clear, and a notice when a saved copy is unreadable.
+  `feed-ingest.functions.ts` returns the calendar id so records stay apart.
+- The existing real Send control is unchanged: disabled on the preview,
+  refused by the server, live only against the stand-in backend.
+- Tests, SIMULATED: `tests/unit/feed-review-queue.mjs` PASS (pending-only
+  records, repeat imports, stale plan cannot duplicate, two calendars, failure
+  then recovery, damaged/tampered saved copy). `tests/browser/feed-practice.py`
+  PASS: 6 of 7 become practice records with one simulated failure, retry adds
+  only the failed one, repeat check after reload finds 0 new, second calendar
+  sees none and clearing it leaves the first, unreadable saved copy reset with
+  a notice, zero events/review entries written, 390px.
+- NOT checked REAL: the practice screen needs a signed-in coordinator; no
+  account was used in the real preview.
+
+### 2. Category compatibility (DONE, preview; migration text offline)
+
+- Finding from migration text: `event_category` is created with 7 values
+  (`20260706034150…sql`); `20261010000000_expand_event_categories.sql` adds 10;
+  no other file in `supabase/migrations` or `drizzle/migrations` adds any.
+  Together they equal the 17 the app shows. The live list was **not re-read**
+  in this run; it had 7 values at the 2026-12-24 check.
+- `src/lib/category-support.ts` (new): the savable list, one flag
+  `CATEGORY_EXPANSION_APPLIED` (false), `categoryProblem()` wording, and a
+  recogniser for a database refusal. `src/lib/category-schema.ts`: one
+  validator used by create/update event, series, category change, bulk import,
+  public submission and REST API v1; MCP create/update check in the handler.
+  Filters and searches keep all 17.
+- No silent re-filing: approval used to fall through to the database error;
+  it now stops before writing and names the category. The reviewer picks a
+  category on the card (`submissions.tsx`), the submission itself keeps what
+  was sent. Imports: a known-but-unsavable category blocks the row with the
+  reason; a banner lists affected rows per category; "Import these events as
+  Other" is an explicit choice (default: leave out). CSV near-matches
+  ("Concert" → Social) used to be silent and now carry a note on the row.
+- Forms (`submit-event.tsx`, `event-modal.tsx`, manage page, import bulk
+  select) show the 10 greyed out "— not available yet" via
+  `components/category-select-items.tsx`.
+- Tests: `tests/unit/category-support.mjs` PASS (OFFLINE, reads the migration
+  files). `tests/browser/category-compat.py` (SIMULATED), `rest-api.mjs` and
+  `import-ingest.py` updated — results in the regression note below.
+  REAL, read-only: `/submit-event?c=jaco-today` shows the note and 10
+  unavailable options; no write requests were made.
+- After the migration is applied: set the flag to true and update the one
+  assertion in the unit test. Nothing else changes.
+
+### 3. Guest submissions and private photos (DONE, preview; storage simulated)
+
+- Upload rule unchanged (signed-in only); no bucket or policy touched.
+- `submit-event.tsx`: a guest sees guidance and a "Sign in to add a photo"
+  link instead of a file control that can only fail; text-only sending works
+  as before. Typed text is kept in the tab (`src/lib/submission-draft.ts`,
+  text fields only, never the photo or the spam-trap field), restored after a
+  reload or the sign-in detour, cleared after sending. Wrong file type, over
+  5 MB and a failed upload each show an inline message and keep the form.
+- Tests: `tests/unit/submission-draft.mjs` PASS.
+  `tests/browser/guest-submission-photos.py` PASS, SIMULATED: guest guidance,
+  draft restore, text-only pending submission with no upload attempt,
+  anonymous upload refused by the stand-in, failed upload then retry, pending
+  photo 404 for a guest and for an unrelated signed-in user, public-style
+  storage address refused, another calendar's reviewer cannot see the
+  submission, own reviewer gets a signed preview, photo served only after a
+  fixture approval, missing file shows the fallback note, 390px.
+  The stand-in gained an in-memory upload endpoint with the same rule; no file
+  is written anywhere.
+- REAL, read-only: guest guidance renders on `/submit-event?c=jaco-today`.
+- Still UNVERIFIED against real storage: signed redirect and reviewer preview
+  (no real uploaded photo exists; creating one is a shared-storage write).
+
+### 4. Reconciled
+
+`roadmap.md`, `docs/ROADMAP.md` (feed, category and new guest-photo rows),
+`docs/FEED_INGESTION.md` (practice section), `AGENTS.md` (category rule).
+
+### Regression
+
+- Unit: all 22 `tests/unit/*.mjs` PASS (19 earlier + feed-review-queue,
+  category-support, submission-draft).
+- Browser, new suites run alone: feed-practice PASS, guest-submission-photos
+  PASS. Full browser pass (all suites, fresh fixtures per suite): **started,
+  result pending** at the time of this entry — see the note added below it
+  when it finishes.
+- Build check: OK after the last source change.
+
+### Remaining dependencies (unchanged unless noted)
+
+1. Real feed delivery — isolated preview data, or permission to write the
+   shared review queue. The practice queue does not replace this.
+2. Category expansion — permission for a database change; then flip the flag.
+3. Guest photo uploads — an access decision for the photo bucket.
+4. Real private-storage check — a real uploaded photo.
+5. Email sender setup, scheduled jobs, live payments, publishing — outside
+   this run's scope. Jaco Today domain, logo and header media — Jason.
+
+---
+
 ## 2026-12-24 — Final regression completion
 
 The pending isolated regression pass completed successfully (exit 0, 8m39s).

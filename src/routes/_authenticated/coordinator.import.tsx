@@ -43,6 +43,7 @@ import {
   type ImportResult,
 } from "@/lib/event-import.functions";
 import { categoryLabel } from "@/lib/categories";
+import { categoryProblem, isSavableCategory, savableCategoryList } from "@/lib/category-support";
 import { fmtEventDate, fmtTime } from "@/lib/event-dates";
 
 export const Route = createFileRoute("/_authenticated/coordinator/import")({
@@ -77,6 +78,8 @@ function ImportPage() {
   const [notice, setNotice] = useState<string[]>([]);
   const [defaultStatus, setDefaultStatus] = useState<ImportStatus>("draft");
   const [bulkCategory, setBulkCategory] = useState<ImportCategory | "keep">("keep");
+  // Rows whose category can't be saved are left out unless the coordinator says otherwise.
+  const [unsavable, setUnsavable] = useState<"leave" | "other">("leave");
   const [bulkStatus, setBulkStatus] = useState<ImportStatus | "keep">("keep");
   const [onDuplicate, setOnDuplicate] = useState<"skip" | "update">("skip");
   const [url, setUrl] = useState("");
@@ -97,6 +100,7 @@ function ImportPage() {
     setNotice([]);
     setResult(null);
     setBulkCategory("keep");
+    setUnsavable("leave");
     setBulkStatus("keep");
   }
 
@@ -186,11 +190,24 @@ function ImportPage() {
   }
 
   const effective = (r: ImportRow) => ({
-    category: bulkCategory === "keep" ? r.category : bulkCategory,
+    category:
+      bulkCategory !== "keep"
+        ? bulkCategory
+        : unsavable === "other" && !isSavableCategory(r.category)
+          ? ("other" as ImportCategory)
+          : r.category,
     status: bulkStatus === "keep" ? (r.status ?? defaultStatus) : bulkStatus,
   });
+  /** Why this row cannot be saved as it stands, if its category is the reason. */
+  const categoryIssue = (r: ImportRow) => categoryProblem(effective(r).category);
+  const blocked = (r: ImportRow) => r.errors.length > 0 || !!categoryIssue(r);
+  // Readable rows whose own category can't be saved, whatever is chosen above.
+  const affected = rows.filter((r) => r.errors.length === 0 && !isSavableCategory(r.category));
+  const affectedByCategory = [...new Set(affected.map((r) => r.category))].map(
+    (c) => `${categoryLabel(c)} (${affected.filter((r) => r.category === c).length})`,
+  );
 
-  const chosen = rows.filter((r) => selected.has(r.key) && r.errors.length === 0);
+  const chosen = rows.filter((r) => selected.has(r.key) && !blocked(r));
   const chosenDupes = chosen.filter((r) => dupes.has(r.key)).length;
 
   async function runImport() {
@@ -395,6 +412,45 @@ function ImportPage() {
               </CardContent>
             </Card>
           )}
+          {affected.length > 0 && (
+            <Card data-testid="category-notice" className="border-destructive/30">
+              <CardContent className="space-y-3 p-4 text-sm">
+                <p className="font-medium">
+                  {affected.length} event{affected.length === 1 ? " uses" : "s use"} a category that can't be saved yet:{" "}
+                  {affectedByCategory.join(", ")}.
+                </p>
+                <p className="text-muted-foreground">
+                  Right now the calendar can only store: {savableCategoryList()}. Nothing is re-filed for you. Each
+                  affected event is marked in the list below.
+                </p>
+                {bulkCategory === "keep" ? (
+                  <RadioGroup
+                    value={unsavable}
+                    onValueChange={(v) => setUnsavable(v as "leave" | "other")}
+                    className="gap-2"
+                    aria-label="Events with a category that can't be saved"
+                  >
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="leave" id="unsavable-leave" />
+                      <Label htmlFor="unsavable-leave" className="font-normal">
+                        Leave these events out
+                      </Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="other" id="unsavable-other" />
+                      <Label htmlFor="unsavable-other" className="font-normal">
+                        Import these events as Other
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                ) : (
+                  <p className="text-muted-foreground">
+                    “Set category for all” is on, so every event is imported as {categoryLabel(bulkCategory)}.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardContent className="grid gap-4 p-4 md:grid-cols-4">
               <div className="space-y-1">
@@ -431,8 +487,9 @@ function ImportPage() {
                   <SelectContent>
                     <SelectItem value="keep">Keep per row</SelectItem>
                     {IMPORT_CATEGORIES.map((c) => (
-                      <SelectItem key={c} value={c}>
+                      <SelectItem key={c} value={c} disabled={!isSavableCategory(c)}>
                         {categoryLabel(c)}
+                        {isSavableCategory(c) ? "" : " — not available yet"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -482,7 +539,9 @@ function ImportPage() {
                   <TableBody>
                     {rows.map((r) => {
                       const eff = effective(r);
-                      const bad = r.errors.length > 0;
+                      const bad = blocked(r);
+                      const issue = r.errors.length === 0 ? categoryIssue(r) : null;
+                      const refiled = !issue && eff.category !== r.category && !isSavableCategory(r.category);
                       return (
                         <TableRow key={r.key} className={bad ? "bg-destructive/5" : undefined}>
                           <TableCell>
@@ -522,6 +581,17 @@ function ImportPage() {
                                 {e}
                               </div>
                             ))}
+                            {issue ? (
+                              <div className="text-destructive" data-testid="row-category-issue">
+                                {issue} Left out of this import.
+                              </div>
+                            ) : null}
+                            {refiled ? (
+                              <div className="text-muted-foreground" data-testid="row-category-refiled">
+                                The file says {categoryLabel(r.category)}, which can't be saved yet — importing as{" "}
+                                {categoryLabel(eff.category)} because you chose that above.
+                              </div>
+                            ) : null}
                             {r.warnings.map((w) => (
                               <div key={w} className="text-muted-foreground">
                                 {w}
@@ -541,6 +611,8 @@ function ImportPage() {
             <p className="text-sm text-muted-foreground">
               {chosen.length} of {rows.length} selected
               {rows.some((r) => r.errors.length) && ` · ${rows.filter((r) => r.errors.length).length} with errors can't be imported`}
+              {rows.some((r) => r.errors.length === 0 && categoryIssue(r)) &&
+                ` · ${rows.filter((r) => r.errors.length === 0 && categoryIssue(r)).length} left out because of their category`}
               {chosenDupes > 0 && ` · ${chosenDupes} already on your calendar`}
             </p>
             <Button onClick={runImport} disabled={busy || chosen.length === 0}>

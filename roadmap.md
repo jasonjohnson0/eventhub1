@@ -1,4 +1,4 @@
-# Current work — EventHub preview (2026-12-24)
+# Current work — EventHub preview (2026-12-25)
 
 No publishing or shared-database writes. Evidence: docs/PROGRESS.md.
 
@@ -6,11 +6,14 @@ No publishing or shared-database writes. Evidence: docs/PROGRESS.md.
 - [x] Maps: real pins only, visible unlocated listings, coordinator diagnostics; no backfill.
 - [x] Tenant browsing/submission/filter/branding tests; area choice and correct approval calendar.
 - [x] Bulk import fixtures: validation, draft saving, Skip/Update duplicates, unticking, cap.
-- [x] Preview iCal dry run; complete pending-review delivery exercised only in isolated fixtures.
+- [x] Preview iCal dry run; pending-review delivery exercised only against the stand-in backend.
 - [x] Safe SEO/embed/privacy tests and WordPress regression checks.
-- [ ] Enable actual feed-to-review delivery — blocked: preview shares production data; needs isolated storage or explicit shared-queue write permission.
-- [ ] Apply category enum expansion — blocked: database writes forbidden in this run (17 UI choices, seven database values).
-- [ ] Anonymous submission photo upload — blocked: existing bucket accepts signed-in users only; needs access-control decision.
-- [ ] Real private-storage photo test — blocked: no stored event-photo files; cannot create one in shared storage.
-- [ ] Email confirmation/roundups, reminders, payments and publishing — blocked by this run's no-outbound/no-live-actions scope.
-- [ ] Jaco Today domain, logo and header media — waits on Jason's domain/media; no domain assignment in this run.
+- [x] Practice review queue for feed checks (browser tab only): pending records, repeat checks, calendar separation, failure and recovery. No path to real delivery.
+- [x] Category guard: the ten categories the database cannot store yet are refused on every save path with a reason; no silent re-filing in submissions, approvals or imports. Lists checked against migration text offline.
+- [x] Guest submissions: photo guidance instead of a failing upload, text-only sending, typed text kept; signed-in-only upload rule unchanged. Private photo delivery, pending/unauthorized cases and fallback exercised with local fixtures.
+- [ ] Enable actual feed-to-review delivery — waits on: isolated preview data, or Jason's permission to write the shared review queue.
+- [ ] Apply the category expansion migration, then set CATEGORY_EXPANSION_APPLIED in src/lib/category-support.ts — waits on: permission for a database change.
+- [ ] Let guests attach photos — waits on: Jason's access decision for the photo bucket (today signed-in only).
+- [ ] Real private-storage photo check — waits on: a real uploaded event photo; none exists and creating one is a shared-storage write.
+- [ ] Email confirmation/roundups, reminders, payments and publishing — waits on: sender setup and a go-ahead for outbound/live actions.
+- [ ] Jaco Today domain, logo and header media — waits on: Jason's domain and media.

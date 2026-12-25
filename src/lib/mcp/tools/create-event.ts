@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { categoryProblem } from "@/lib/category-support";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { CATEGORIES } from "@/lib/categories";
@@ -24,6 +25,9 @@ export default defineTool({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
+    // The tool lists every category; only some can be saved today.
+    const problem = categoryProblem(input.category);
+    if (problem) return { content: [{ type: "text", text: problem }], isError: true };
     const supabase = supabaseForUser(ctx);
     const { data, error } = await supabase
       .from("events")

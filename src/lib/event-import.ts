@@ -293,12 +293,16 @@ const CATEGORY_SYNONYMS: Record<string, ImportCategory> = {
   training: "workshop", workshops: "workshop", course: "workshop",
 };
 
-export function normalizeCategory(raw: string | null | undefined): { value: ImportCategory; unknown: boolean } {
-  const s = (raw ?? "").trim().toLowerCase();
-  if (!s) return { value: "other", unknown: false };
-  if ((IMPORT_CATEGORIES as readonly string[]).includes(s)) return { value: s as ImportCategory, unknown: false };
-  if (CATEGORY_SYNONYMS[s]) return { value: CATEGORY_SYNONYMS[s], unknown: false };
-  return { value: "other", unknown: true };
+export function normalizeCategory(
+  raw: string | null | undefined,
+): { value: ImportCategory; unknown: boolean; matchedFrom: string | null } {
+  const text = (raw ?? "").trim();
+  const s = text.toLowerCase();
+  if (!s) return { value: "other", unknown: false, matchedFrom: null };
+  if ((IMPORT_CATEGORIES as readonly string[]).includes(s)) return { value: s as ImportCategory, unknown: false, matchedFrom: null };
+  // A near-match is still a change to what the file said, so the caller is told.
+  if (CATEGORY_SYNONYMS[s]) return { value: CATEGORY_SYNONYMS[s], unknown: false, matchedFrom: text };
+  return { value: "other", unknown: true, matchedFrom: null };
 }
 
 export function normalizeTags(raw: string | string[] | null | undefined): string[] {
@@ -417,6 +421,7 @@ export function rowsFromCsv(
     const cat = normalizeCategory(cell(r, "category"));
     row.category = cat.value;
     if (cat.unknown) row.warnings.push(`Unknown category "${cell(r, "category")}" — using Other`);
+    else if (cat.matchedFrom) row.warnings.push(`Category "${cat.matchedFrom}" read as ${cat.value}`);
     const st = normalizeStatus(cell(r, "status"));
     if (st === "unknown") row.warnings.push(`Unknown status "${cell(r, "status")}" — using the default`);
     else row.status = st;

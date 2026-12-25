@@ -31,6 +31,36 @@ To permit actual delivery later, provide isolated preview storage or explicitly
 permit writes to the shared review queue; then replace the test-only delivery
 guard with that approved arrangement. Until then it must stay dry-run-only.
 
+## Practice review queue (2026-12-25)
+
+After a dry run, **Practise sending** puts the ticked new events into a practice
+queue that exists only in that browser tab (tab storage; gone when the tab
+closes). It never calls the server, so it cannot reach the real review queue,
+publish anything or send a message — on the preview or anywhere else.
+
+What it lets a coordinator (or a tester, offline) see:
+
+- **Pending records** — each practised event is listed as "Pending (practice)".
+- **Repeat imports** — checking the same feed again shows those events as
+  already waiting; a stale check cannot add a second copy.
+- **Calendar separation** — records carry the calendar they belong to; another
+  calendar signed in on the same tab sees none of them, and clearing one
+  calendar's practice queue leaves the other's.
+- **Failure and recovery** — "Make the first one fail" simulates one failed
+  send: the rest still go in, the failed event stays New and ticked, and one
+  more click finishes it without duplicates.
+- **Damaged saved copy** — an unreadable practice queue is discarded with a
+  notice; nothing real is involved.
+
+The real **Send to review queue** control is unchanged: disabled on the preview,
+rejected by the server, live only against the local stand-in backend.
+
+Evidence: `src/lib/feed-review-queue.ts` (pure), `tests/unit/feed-review-queue.mjs`,
+`tests/browser/feed-practice.py`. Both tests are simulations: no database,
+storage or network beyond the local stand-in. The practice screen has not been
+opened in the real preview by the builder because it needs a signed-in
+coordinator account.
+
 ## Evidence
 
 - Pure planning + pending-entry shape: `src/lib/feed-ingest.ts`.

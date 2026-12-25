@@ -1,3 +1,4 @@
+import { CategoryAvailabilityNote, CategorySelectItems } from "@/components/category-select-items";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -8,7 +9,7 @@ import { toast } from "sonner";
 import { createEvent } from "@/lib/events.functions";
 import { createSeries } from "@/lib/series.functions";
 import { getCoordinatorProfile } from "@/lib/onboarding.functions";
-import { CATEGORIES, categoryLabel, type EventCategory } from "@/lib/categories";
+import type { EventCategory } from "@/lib/categories";
 import { listVenues, searchVenuesPublic, type Venue } from "@/lib/venues.functions";
 import {
   DEFAULT_TIMEZONE,
@@ -416,13 +417,10 @@ export function EventModal({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {categoryLabel(c)}
-                    </SelectItem>
-                  ))}
+                  <CategorySelectItems />
                 </SelectContent>
               </Select>
+              <CategoryAvailabilityNote />
             </div>
             <div>
               <Label htmlFor="tags">Tags (comma-separated)</Label>

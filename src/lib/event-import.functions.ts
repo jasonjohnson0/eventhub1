@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import { savableCategory } from "@/lib/category-schema";
+import { isCategoryRefusal } from "@/lib/category-support";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/timezone";
-import { IMPORT_CATEGORIES, MAX_IMPORT_ROWS, duplicateKey } from "@/lib/event-import";
+import { MAX_IMPORT_ROWS, duplicateKey } from "@/lib/event-import";
 
 // biome-ignore lint/suspicious/noExplicitAny: several columns are newer than the generated types
 type Sb = any;
@@ -201,7 +203,7 @@ const rowSchema = z.object({
   location: z.string().max(300).nullable(),
   start_time: z.string().datetime({ offset: true }),
   end_time: z.string().datetime({ offset: true }),
-  category: z.enum(IMPORT_CATEGORIES),
+  category: savableCategory,
   tags: z.array(z.string().trim().min(1).max(40)).max(20),
   status: z.enum(["draft", "approved"]),
   visibility: z.enum(["public", "unlisted", "private"]),
@@ -352,6 +354,7 @@ export const importEvents = createServerFn({ method: "POST" })
 
 function friendly(msg: string): string {
   if (/row-level security/i.test(msg)) return "You don't have permission to add events to this calendar.";
+  if (isCategoryRefusal(msg)) return "This event's category can't be saved yet. Choose a category the calendar accepts and import it again.";
   if (/timezone/i.test(msg)) return "The calendar's time zone wasn't accepted.";
   return msg.slice(0, 200);
 }

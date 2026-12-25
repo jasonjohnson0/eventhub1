@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { categoryProblem, isCategoryRefusal } from "@/lib/category-support";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { checkAnonRateLimit, clientAddress } from "@/lib/anon-rate-limit.server";
@@ -205,6 +206,12 @@ export const approveSubmission = createServerFn({ method: "POST" })
     if (sub.status !== "pending") throw new Error("Already reviewed");
 
     const ed = sub.event_data as EventSubmission["event_data"];
+    // A submission is free-form data, so its category may be one the events
+    // table cannot store. It is never re-filed for the reviewer: they choose,
+    // or the approval stops here with the reason, before anything is written.
+    const category = data.category ?? ed.category ?? "other";
+    const problem = categoryProblem(category);
+    if (problem) throw new Error(`${problem} Pick a category on the submission, then approve it.`);
     const { data: created, error: evErr } = await sb
       .from("events")
       .insert({
@@ -217,13 +224,17 @@ export const approveSubmission = createServerFn({ method: "POST" })
         location: ed.location ?? null,
         start_time: ed.start_time,
         end_time: ed.end_time,
-        category: ed.category ?? "other",
+        category,
         status: "approved",
         ...(ed.sub_area ? { sub_area: ed.sub_area } : {}),
       })
       .select("id, title")
       .single();
-    if (evErr) throw new Error(evErr.message);
+    if (evErr) {
+      throw new Error(isCategoryRefusal(evErr.message)
+        ? "The calendar would not accept this submission's category. Pick a different category, then approve it."
+        : evErr.message);
+    }
 
     // A submitted event's image previously had nowhere to land: events has
     // no image column of its own (it lives in event_details), and nothing

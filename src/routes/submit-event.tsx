@@ -1,3 +1,4 @@
+import { CategoryAvailabilityNote, CategorySelectItems } from "@/components/category-select-items";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -18,10 +19,19 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { submitEvent } from "@/lib/submissions.functions";
-import { CATEGORIES, type SubmissionCategory } from "@/lib/submissions.shared";
-import { categoryLabel } from "@/lib/categories";
+import type { SubmissionCategory } from "@/lib/submissions.shared";
 import { getPublicCoordinator, getSiteCoordinator, listLiveCoordinators } from "@/lib/coordinator.functions";
 import { SubmissionDate, SubmissionTime } from "@/components/submission-date-time";
+import {
+  DRAFT_FIELDS,
+  MAX_PHOTO_BYTES,
+  SUBMISSION_DRAFT_KEY,
+  draftHasText,
+  parseDraft,
+  photoProblem,
+  serializeDraft,
+  type DraftField,
+} from "@/lib/submission-draft";
 
 const searchSchema = z.object({ c: z.string().trim().optional() });
 
@@ -113,13 +123,44 @@ function SubmitEventPage() {
     imageAlt: "",
     hp: "",
   });
+  // null until the browser has been asked; photos need a signed-in visitor.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(!!session));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // Bring back what the visitor typed before they left to sign in (this tab only).
+  useEffect(() => {
+    try {
+      const draft = parseDraft(window.sessionStorage.getItem(SUBMISSION_DRAFT_KEY));
+      if (draft) {
+        setForm((old) => ({ ...old, ...draft.fields, category: draft.fields.category as SubmissionCategory }));
+        if (draft.area) setArea(draft.area);
+        setRestored(true);
+      }
+    } catch {
+      // Tab storage unavailable: the form simply starts empty.
+    }
+    setDraftReady(true);
+  }, []);
+
   const upload = async (file: File) => {
+    setPhotoError(null);
+    // Checked before anything is sent, so a visitor never waits on an upload that cannot succeed.
+    if (!signedIn) return setPhotoError(photoProblem("signed_out"));
+    if (!file.type.startsWith("image/")) return setPhotoError(photoProblem("not_image"));
+    if (file.size > MAX_PHOTO_BYTES) return setPhotoError(photoProblem("too_large"));
     setUploading(true);
     try {
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
@@ -135,8 +176,11 @@ function SubmitEventPage() {
         return URL.createObjectURL(file);
       });
       toast.success("Image attached");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Upload failed — you can submit without an image");
+    } catch {
+      // The reason from storage is not useful to a visitor; what matters is
+      // that nothing they typed was lost and they can carry on without it.
+      setImageUrl(null);
+      setPhotoError(photoProblem("failed"));
     } finally {
       setUploading(false);
     }
@@ -166,6 +210,11 @@ function SubmitEventPage() {
           hp: form.hp,
         } as never,
       });
+      try {
+        window.sessionStorage.removeItem(SUBMISSION_DRAFT_KEY);
+      } catch {
+        // Nothing to clear.
+      }
       setSent(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not submit");
@@ -173,6 +222,20 @@ function SubmitEventPage() {
       setBusy(false);
     }
   };
+
+  // Keep the typed text in this tab as it changes. Not the photo, not the spam trap.
+  useEffect(() => {
+    if (!draftReady || sent) return;
+    const fields = {} as Record<DraftField, string>;
+    for (const f of DRAFT_FIELDS) fields[f] = form[f];
+    const draft = { fields, calendar: coordinatorSlug, area };
+    try {
+      if (draftHasText(draft)) window.sessionStorage.setItem(SUBMISSION_DRAFT_KEY, serializeDraft(draft));
+      else window.sessionStorage.removeItem(SUBMISSION_DRAFT_KEY);
+    } catch {
+      // See above.
+    }
+  }, [draftReady, sent, form, coordinatorSlug, area]);
 
   if (sent) {
     return (
@@ -220,6 +283,11 @@ function SubmitEventPage() {
                 onChange={(e) => setForm({ ...form, hp: e.target.value })}
               />
             </div>
+            {restored ? (
+              <p role="status" data-testid="draft-restored" className="rounded-md border bg-muted/40 p-3 text-sm">
+                We kept what you typed earlier. Check it over, then send it when you're ready.
+              </p>
+            ) : null}
             {c && coordinatorNotFound ? (
               <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
                 That community calendar could not be found. Double-check the link, or ask the
@@ -307,17 +375,14 @@ function SubmitEventPage() {
                   value={form.category}
                   onValueChange={(v) => setForm({ ...form, category: v as typeof form.category })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {CATEGORIES.map((c: SubmissionCategory) => (
-                      <SelectItem key={c} value={c}>
-                        {categoryLabel(c)}
-                      </SelectItem>
-                    ))}
+                    <CategorySelectItems />
                   </SelectContent>
                 </Select>
+                <CategoryAvailabilityNote />
               </div>
             </div>
             {areas.length > 0 ? (
@@ -347,16 +412,45 @@ function SubmitEventPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Event image (optional)</Label>
-              <Input
-                type="file"
-                accept="image/*"
-                disabled={uploading}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void upload(f);
-                }}
-              />
+              <Label htmlFor="event-image">Event image (optional)</Label>
+              {signedIn === false ? (
+                <div data-testid="guest-photo-note" className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm">
+                  <p>
+                    You can send this event without a photo — the calendar's coordinator can add one when they review
+                    it. Attaching a photo yourself needs an account.
+                  </p>
+                  <p>
+                    <Link
+                      to="/auth"
+                      search={{ next: c ? `/submit-event?c=${encodeURIComponent(c)}` : "/submit-event" }}
+                      className="font-medium underline underline-offset-2"
+                    >
+                      Sign in to add a photo
+                    </Link>{" "}
+                    <span className="text-muted-foreground">
+                      What you've typed is kept in this tab and will be here when you come back.
+                    </span>
+                  </p>
+                </div>
+              ) : (
+                <Input
+                  id="event-image"
+                  type="file"
+                  accept="image/*"
+                  disabled={uploading || signedIn === null}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    // Cleared so the same file can be picked again after a failure.
+                    e.target.value = "";
+                    if (f) void upload(f);
+                  }}
+                />
+              )}
+              {photoError ? (
+                <p role="alert" data-testid="photo-error" className="text-sm text-destructive">
+                  {photoError}
+                </p>
+              ) : null}
               {imageUrl ? (
                 <>
                   {previewUrl ? (

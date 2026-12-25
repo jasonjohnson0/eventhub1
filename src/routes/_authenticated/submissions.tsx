@@ -1,3 +1,7 @@
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { categoryProblem } from "@/lib/category-support";
+import { categoryLabel } from "@/lib/categories";
+import { CategorySelectItems } from "@/components/category-select-items";
 import { EventImage } from "@/components/event-image";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -45,6 +49,8 @@ function SubmissionsPage() {
   const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  // The reviewer's own category choice, for submissions whose category can't be saved.
+  const [picked, setPicked] = useState<Record<string, string>>({});
 
   const load = async (s: Status) => {
     setLoading(true);
@@ -64,7 +70,10 @@ function SubmissionsPage() {
     setBusyId(id);
     try {
       const payload = { data: { id, notes: notes[id] ?? null } };
-      if (approve) await approveSubmission(payload);
+      if (approve) {
+        const category = picked[id];
+        await approveSubmission({ data: { ...payload.data, ...(category ? { category } : {}) } as never });
+      }
       else await rejectSubmission(payload);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["pending-submissions"] }),
@@ -152,13 +161,33 @@ function SubmissionsPage() {
                   <p className="whitespace-pre-line text-sm">{ed.description}</p>
                 ) : null}
                 <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  <Badge variant="outline">{ed.category ?? "other"}</Badge>
+                  <Badge variant="outline">{categoryLabel(ed.category ?? "other")}</Badge>
                   {ed.sub_area ? <Badge variant="outline">{ed.sub_area}</Badge> : null}
                   <span>
                     From {ed.contact_name ? `${ed.contact_name} · ` : ""}
                     {s.submitted_by_email}
                   </span>
                 </div>
+
+                {s.status === "pending" && categoryProblem(ed.category ?? "other") ? (
+                  <div
+                    data-testid="submission-category-issue"
+                    className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"
+                  >
+                    <p>
+                      {categoryProblem(ed.category ?? "other")} It will not be changed for you — choose the category
+                      this event should be published under.
+                    </p>
+                    <Select value={picked[s.id] ?? ""} onValueChange={(v) => setPicked({ ...picked, [s.id]: v })}>
+                      <SelectTrigger aria-label={`Category for ${ed.title}`} className="max-w-xs bg-background">
+                        <SelectValue placeholder="Choose a category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <CategorySelectItems />
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : null}
 
                 {s.status === "pending" ? (
                   <>
@@ -169,7 +198,10 @@ function SubmissionsPage() {
                       onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })}
                     />
                     <div className="flex gap-2">
-                      <Button onClick={() => act(s.id, true)} disabled={busyId === s.id}>
+                      <Button
+                        onClick={() => act(s.id, true)}
+                        disabled={busyId === s.id || (!!categoryProblem(ed.category ?? "other") && !picked[s.id])}
+                      >
                         <Check className="mr-1 h-4 w-4" /> Approve & publish
                       </Button>
                       <Button

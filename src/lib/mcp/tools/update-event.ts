@@ -1,4 +1,5 @@
 import { defineTool, ToolError } from "@lovable.dev/mcp-js";
+import { categoryProblem } from "@/lib/category-support";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { CATEGORIES } from "@/lib/categories";
@@ -27,6 +28,10 @@ export default defineTool({
     }
     const patch = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
     if (Object.keys(patch).length === 0) throw new ToolError("Provide at least one field to update.");
+    if (fields.category !== undefined) {
+      const problem = categoryProblem(fields.category);
+      if (problem) throw new ToolError(problem);
+    }
     const supabase = supabaseForUser(ctx);
     const { data, error } = await supabase.from("events").update(patch).eq("id", id).select();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };

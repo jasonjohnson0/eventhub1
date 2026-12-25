@@ -43,6 +43,16 @@ async def main():
             await expect(page.get_by_text('Match your columns',exact=True)).to_be_visible()
             await page.get_by_role('button',name='Preview events',exact=True).click()
             await expect(page.get_by_text('Missing title',exact=True)).to_be_visible()
+            # Category the calendar can't store yet: reported, left out by default, never re-filed silently.
+            await expect(page.get_by_test_id('category-notice')).to_contain_text("2 events use a category that can't be saved yet: Community (2)")
+            await expect(page.get_by_test_id('row-category-issue')).to_have_count(2)
+            await expect(page.get_by_role('checkbox',name='Include Spring Plant Swap',exact=True)).to_be_disabled()
+            await expect(page.get_by_role('button',name='Import 2 events',exact=True)).to_be_visible()
+            assert len(await events())==before,'preview wrote data'
+            await page.get_by_role('radio',name='Import these events as Other',exact=True).check()
+            await expect(page.get_by_test_id('row-category-refiled')).to_have_count(2)
+            await expect(page.get_by_test_id('row-category-issue')).to_have_count(0)
+            print('PASS bulk import: 2 rows with an unsupported category are explained and left out until the coordinator chooses')
             await expect(page.get_by_role('checkbox',name='Include Spring Plant Swap',exact=True)).to_be_checked()
             # The two bad rows are not selected; the in-file duplicate is skipped on the server.
             await page.get_by_role('button',name='Import 4 events',exact=True).click()
@@ -50,6 +60,7 @@ async def main():
             after=await events(); added=[e for e in after if e.get('title') in ['Spring Plant Swap','Trivia Night','Budget Workshop','spring plant swap']]
             assert len(after)==before+3,(len(after),before)
             assert len(added)==3 and all(e['status']=='draft' and e['coordinator_id']==UID for e in added),added
+            assert all(e['category'] in ['other','social'] for e in added),[e['category'] for e in added]
             print('PASS bulk import: 6-row fixture validates 2 bad rows, skips repeated row, imports 3 drafts for the right calendar')
             await page.screenshot(path=str(S/'import.png'))
             # Existing duplicate: repeat same fixture, defaults to skip, so no new events.
@@ -57,6 +68,7 @@ async def main():
             await expect(page.get_by_role('heading',name='Import events',exact=True)).to_be_visible()
             await page.get_by_label('Choose CSV file',exact=True).set_input_files({'name':'events-again.csv','mimeType':'text/csv','buffer':csv.encode()})
             await page.get_by_role('button',name='Preview events',exact=True).click()
+            await page.get_by_role('radio',name='Import these events as Other',exact=True).check()
             await expect(page.get_by_role('button',name='Import 4 events',exact=True)).to_be_visible()
             await page.get_by_role('button',name='Import 4 events',exact=True).click()
             await expect(page.get_by_text('Import finished',exact=True)).to_be_visible()
@@ -68,6 +80,7 @@ async def main():
             await expect(page.get_by_role('heading',name='Import events',exact=True)).to_be_visible()
             await page.get_by_label('Choose CSV file',exact=True).set_input_files({'name':'events-update.csv','mimeType':'text/csv','buffer':revised.encode()})
             await page.get_by_role('button',name='Preview events',exact=True).click()
+            await page.get_by_role('radio',name='Import these events as Other',exact=True).check()
             await expect(page.get_by_role('radio',name='Update existing',exact=True)).to_be_visible()
             await page.get_by_role('radio',name='Update existing',exact=True).check()
             await page.get_by_role('checkbox',name='Include Budget Workshop',exact=True).uncheck()

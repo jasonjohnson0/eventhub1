@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { FileUp, FlaskConical, Send } from "lucide-react";
+import { FileUp, FlaskConical, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,6 +12,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dryRunFeed, queueFeedForReview, type FeedDryRun, type FeedQueueResult } from "@/lib/feed-ingest.functions";
 import { INGEST_VERDICT_LABEL, MAX_QUEUE_PER_RUN, planSummary, type IngestItem } from "@/lib/feed-ingest";
+import {
+  applyPractice,
+  clearPractice,
+  emptyPracticeQueue,
+  parsePracticeQueue,
+  practiceRecordsFor,
+  practiceSend,
+  type DeliveryOutcome,
+  type PracticeQueue,
+} from "@/lib/feed-review-queue";
 import { fmtEventDate, fmtTime } from "@/lib/event-dates";
 
 export const Route = createFileRoute("/_authenticated/coordinator/ingest")({
@@ -33,6 +43,8 @@ export const Route = createFileRoute("/_authenticated/coordinator/ingest")({
 });
 
 const MAX_FILE_BYTES = 1_000_000;
+/** Where the practice queue is kept: this browser tab only. */
+const PRACTICE_KEY = "eventhub.feed-practice.v1";
 
 function IngestPage() {
   // Queue writes are only enabled by the isolated test runner. The real preview
@@ -48,16 +60,66 @@ function IngestPage() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [queued, setQueued] = useState<FeedQueueResult | null>(null);
 
-  const fresh = useMemo(() => result?.plan.items.filter((i) => i.verdict === "new") ?? [], [result]);
+  // Practice queue: kept in this browser tab, never sent to the server.
+  const [practice, setPractice] = useState<PracticeQueue>(emptyPracticeQueue);
+  const [practiceReset, setPracticeReset] = useState(false);
+  const [practised, setPractised] = useState<DeliveryOutcome | null>(null);
+  const [failFirst, setFailFirst] = useState(false);
+  useEffect(() => {
+    try {
+      const read = parsePracticeQueue(window.sessionStorage.getItem(PRACTICE_KEY));
+      setPractice(read.queue);
+      setPracticeReset(read.recovered);
+    } catch {
+      // Tab storage unavailable: the practice queue simply lasts until reload.
+    }
+  }, []);
+  function keepPractice(next: PracticeQueue) {
+    setPractice(next);
+    try {
+      window.sessionStorage.setItem(PRACTICE_KEY, JSON.stringify(next));
+    } catch {
+      // See above.
+    }
+  }
+
+  // What the coordinator sees: the server's dry run, re-read against their
+  // own practice records so a repeat check recognises what was practised.
+  const plan = useMemo(
+    () => (result ? applyPractice(result.plan, practice, result.calendar_id) : null),
+    [result, practice],
+  );
+  const fresh = useMemo(() => plan?.items.filter((i) => i.verdict === "new") ?? [], [plan]);
+  const held = useMemo(() => (result ? practiceRecordsFor(practice, result.calendar_id) : []), [result, practice]);
+
+  function practise() {
+    if (!result || !plan || picked.size === 0) return;
+    const firstPicked = plan.items.find((i) => i.verdict === "new" && picked.has(i.key));
+    const out = practiceSend(practice, {
+      tenant: result.calendar_id,
+      plan,
+      keys: [...picked],
+      label,
+      ...(failFirst && firstPicked ? { failKeys: new Set([firstPicked.key]) } : {}),
+    });
+    keepPractice(out.queue);
+    setPractised(out.outcome);
+    setPracticeReset(false);
+    // What failed stays ticked, so trying again is one click.
+    setPicked(new Set(out.outcome.failed.map((f) => f.key)));
+    setFailFirst(false);
+  }
 
   async function check() {
     if (!ics.trim()) return toast.error("Paste a calendar feed or choose an .ics file first.");
     setBusy(true);
     setQueued(null);
+    setPractised(null);
     try {
       const out = await runDry({ data: { ics } });
       setResult(out);
-      setPicked(new Set(out.plan.items.filter((i) => i.verdict === "new").slice(0, MAX_QUEUE_PER_RUN).map((i) => i.key)));
+      const shown = applyPractice(out.plan, practice, out.calendar_id);
+      setPicked(new Set(shown.items.filter((i) => i.verdict === "new").slice(0, MAX_QUEUE_PER_RUN).map((i) => i.key)));
     } catch (e) {
       setResult(null);
       toast.error(e instanceof Error ? e.message : "That feed could not be read.");
@@ -181,25 +243,46 @@ function IngestPage() {
         </p>
       ) : null}
 
-      {result ? (
+      {practiceReset ? (
+        <p role="status" data-testid="practice-reset" className="rounded-md border bg-muted/40 p-3 text-sm">
+          Your saved practice queue could not be read in full, so the unreadable part was discarded. Nothing real was
+          affected — practice records only ever exist in this browser tab.
+        </p>
+      ) : null}
+
+      {result && plan ? (
         <Card data-testid="ingest-plan">
           <CardHeader>
             <CardTitle className="text-base">Dry run for {result.calendar}</CardTitle>
             <CardDescription data-testid="ingest-summary">
-              {planSummary(result.plan)}. Times read in {result.timezone}.
-              {result.plan.feed.cancelledSkipped > 0
-                ? ` ${result.plan.feed.cancelledSkipped} cancelled in the feed and left out.`
-                : ""}
-              {result.plan.feed.truncated ? " The feed was longer than one check allows; the rest was left out." : ""}
+              {planSummary(plan)}. Times read in {result.timezone}.
+              {plan.feed.cancelledSkipped > 0 ? ` ${plan.feed.cancelledSkipped} cancelled in the feed and left out.` : ""}
+              {plan.feed.truncated ? " The feed was longer than one check allows; the rest was left out." : ""}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <ul className="divide-y rounded-md border">
-              {result.plan.items.map((item) => (
+              {plan.items.map((item) => (
                 <PlanRow key={item.key} item={item} checked={picked.has(item.key)} onToggle={toggle} zone={result.timezone} />
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={practise} disabled={busy || picked.size === 0} variant="secondary">
+                <FlaskConical className="mr-2 h-4 w-4" aria-hidden="true" />
+                Practise sending {picked.size}
+              </Button>
+              <div className="flex items-center gap-2 text-sm">
+                <Checkbox id="practice-fail" checked={failFirst} onCheckedChange={(v) => setFailFirst(v === true)} />
+                <Label htmlFor="practice-fail" className="font-normal">
+                  Make the first one fail, to practise recovering
+                </Label>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Practice keeps the chosen events in this browser tab only, so you can see how pending entries, repeat
+              checks and failures behave. Nothing is sent anywhere and your real review queue is not touched.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 border-t pt-4">
               <Button onClick={send} disabled={!isolated || busy || picked.size === 0}>
                 <Send className="mr-2 h-4 w-4" aria-hidden="true" />
                 Send {picked.size} to review queue
@@ -213,6 +296,67 @@ function IngestPage() {
                   : `Up to ${MAX_QUEUE_PER_RUN} per run. Each one waits for your approval.`}
               </p>
             </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {practised ? (
+        <div role="status" data-testid="practice-outcome" className="space-y-1 rounded-md border bg-muted/40 p-3 text-sm">
+          <p>
+            Practice run: {practised.queued.length} added to your practice queue as pending.
+            {practised.skipped.length > 0 ? ` ${practised.skipped.length} skipped because they were not new.` : ""}
+            {practised.failed.length > 0 ? ` ${practised.failed.length} failed.` : ""}
+          </p>
+          {practised.failed.map((f) => (
+            <p key={f.key} className="text-destructive">
+              {f.title}: {f.reason} It is still marked New and still ticked — choose “Practise sending” to try again.
+            </p>
+          ))}
+        </div>
+      ) : null}
+
+      {result && held.length > 0 ? (
+        <Card data-testid="practice-queue">
+          <CardHeader>
+            <CardTitle className="text-base">Practice queue for {result.calendar}</CardTitle>
+            <CardDescription>
+              {held.length} pending, in this browser tab only. Not your real review queue: nobody else can see these,
+              nothing is published, and they are gone when you close the tab.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <ul className="divide-y rounded-md border">
+              {held.map((r) => (
+                <li
+                  key={r.id}
+                  data-testid="practice-row"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{r.title}</p>
+                    <p className="truncate text-muted-foreground">
+                      {fmtEventDate(r.start_time, result.timezone, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                      {" · "}
+                      {fmtTime(r.start_time, result.timezone)}
+                      {r.label ? ` · from ${r.label}` : ""}
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="shrink-0">
+                    Pending (practice)
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                keepPractice(clearPractice(practice, result.calendar_id));
+                setPractised(null);
+              }}
+            >
+              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Clear practice queue
+            </Button>
           </CardContent>
         </Card>
       ) : null}

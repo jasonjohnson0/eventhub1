@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { duplicateKey } from "@/lib/event-import";
 import { MAX_QUEUE_PER_RUN, planIngest, submissionFromItem, type IngestPlan } from "@/lib/feed-ingest";
+import { chooseForDelivery } from "@/lib/feed-review-queue";
 import { isPreviewHost } from "@/lib/preview-host";
 import { ownWorkspace } from "@/lib/workspace.server";
 
@@ -78,7 +79,8 @@ async function checkedPlan(sb: Sb, coordinatorId: string, ics: string, zone: str
   return planIngest({ icsText: ics, zone, now, ...keys });
 }
 
-export type FeedDryRun = { calendar: string; timezone: string; plan: IngestPlan };
+/** `calendar_id` lets the page keep practice records apart per calendar. */
+export type FeedDryRun = { calendar: string; calendar_id: string; timezone: string; plan: IngestPlan };
 
 /** Dry run: reads a pasted or uploaded calendar feed and reports what would
  *  happen to each event. Writes nothing. */
@@ -90,7 +92,7 @@ export const dryRunFeed = createServerFn({ method: "POST" })
     const sb = context.supabase as Sb;
     const ws = await ownWorkspace(sb, context.userId);
     if (!ws) throw new Error("Finish setting up your calendar before checking a feed.");
-    return { calendar: ws.name, timezone: ws.timezone, plan: await checkedPlan(sb, ws.coordinator_id, data.ics, ws.timezone) };
+    return { calendar: ws.name, calendar_id: ws.coordinator_id, timezone: ws.timezone, plan: await checkedPlan(sb, ws.coordinator_id, data.ics, ws.timezone) };
   });
 
 export type FeedQueueResult = { queued: number; skipped: number; failed: number };
@@ -125,9 +127,7 @@ export const queueFeedForReview = createServerFn({ method: "POST" })
     if (!email) throw new Error("Your account has no email address to record as the sender.");
 
     const plan = await checkedPlan(sb, ws.coordinator_id, data.ics, ws.timezone);
-    const wanted = new Set(data.keys);
-    const chosen = plan.items.filter((i) => wanted.has(i.key));
-    const fresh = chosen.filter((i) => i.verdict === "new").slice(0, MAX_QUEUE_PER_RUN);
+    const { fresh } = chooseForDelivery(plan, data.keys);
 
     const result: FeedQueueResult = { queued: 0, skipped: data.keys.length - fresh.length, failed: 0 };
     for (const item of fresh) {

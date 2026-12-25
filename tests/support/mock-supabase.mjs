@@ -309,6 +309,8 @@ const EVENT_PHOTOS = [
   { id: 'ph-2', event_id: 'e5', photo_url: photoUrl('gallery/parade.png'), caption: 'Musicians by the river', created_at: '2026-01-01T00:00:00Z' },
   { id: 'ph-1', event_id: 'aaaaaaaa-1111-4111-8111-111111111111', photo_url: photoUrl('gallery/parade.png'), caption: 'The parade route', created_at: '2026-01-01T00:00:00Z' },
 ];
+const UPLOAD_LOG = [];
+let uploadFailNext = false;
 const STORED_OBJECTS = new Set(['covers/harvest.png', 'covers/draft.png', 'covers/private.png', 'gallery/parade.png', 'submissions/pending.png']);
 // 1x1 PNG.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -733,6 +735,39 @@ function handle(req, res) {
   if (path === '/__private/reset') {
     EVENT_INVITES.length = 0;
     for (let i = EVENTS.length - 1; i >= 0; i--) if (EVENTS[i].__private) EVENTS.splice(i, 1);
+    return send([]);
+  }
+  // ---- storage: uploads to the private event-photos bucket (in memory only) ---
+  // Mirrors the real rule: only a signed-in user may add a file. Nothing is
+  // written to disk; a path is merely remembered so signing can find it.
+  if (path === '/__uploads') return send(UPLOAD_LOG);
+  if (path === '/__uploads/fail-next') { uploadFailNext = true; return send({ ok: true }); }
+  if (path.startsWith('/storage/v1/object/event-photos/') && req.method === 'POST') {
+    const one = decodeURIComponent(path.slice('/storage/v1/object/event-photos/'.length));
+    const who = rlsIdentity();
+    const reply = (code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); return res.end(JSON.stringify(body)); };
+    if (!who.service && !who.sub) {
+      UPLOAD_LOG.push({ path: one, outcome: 'denied' });
+      return reply(403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
+    }
+    if (uploadFailNext) {
+      uploadFailNext = false;
+      UPLOAD_LOG.push({ path: one, outcome: 'failed' });
+      return reply(500, { statusCode: '500', error: 'Internal', message: 'simulated storage failure' });
+    }
+    STORED_OBJECTS.add(one);
+    UPLOAD_LOG.push({ path: one, outcome: 'stored', by: who.sub });
+    return reply(200, { Key: `event-photos/${one}`, Id: randomUUID() });
+  }
+  // Approval copies a submitted image onto the new event.
+  if (path === '/rest/v1/event_details' && req.method === 'POST') {
+    let body = {};
+    try { body = JSON.parse(req.__body || '{}'); } catch {}
+    for (const row of Array.isArray(body) ? body : [body]) {
+      const old = EVENT_DETAILS.find((d) => d.event_id === row.event_id);
+      if (old) Object.assign(old, row);
+      else EVENT_DETAILS.push({ portrait_image_url: null, metadata: {}, ...row });
+    }
     return send([]);
   }
   // ---- storage: signed addresses for the private event-photos bucket ---------

@@ -1,3 +1,4 @@
+import { CategoryAvailabilityNote, CategorySelectItems } from "@/components/category-select-items";
 import { getCoordinatorProfile } from "@/lib/onboarding.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -37,7 +38,7 @@ import {
   ExternalLink,
   EyeOff,
 } from "lucide-react";
-import { CATEGORIES, categoryClasses, categoryLabel, type EventCategory } from "@/lib/categories";
+import { categoryClasses, categoryLabel, type EventCategory } from "@/lib/categories";
 import { deleteSeriesInstance } from "@/lib/series.functions";
 import { Repeat, ClipboardCheck, UserCheck, ImageIcon, Pencil, Trash2, Lock, ChevronDown } from "lucide-react";
 import { leaveWaitlist } from "@/lib/attendee.functions";
@@ -1050,13 +1051,10 @@ function EventPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {categoryLabel(c)}
-                    </SelectItem>
-                  ))}
+                  <CategorySelectItems />
                 </SelectContent>
               </Select>
+              <CategoryAvailabilityNote />
             </div>
             <div className="space-y-1">
               <Label>Tags (comma separated)</Label>

@@ -20,3 +20,4 @@
 
 - Serve private event-photo objects through the guarded photo route, never make the bucket public; the route requires a stored photo reference on an approved, non-private event. This keeps pending/private media hidden.
 - Feed ingestion planning is pure; review delivery remains disabled on the shared preview backend and is testable only against the isolated fixture backend. This prevents preview work from writing production data.
+- Every path that saves an event category validates through `src/lib/category-support.ts` (savable list mirrors the applied enum migrations, checked offline against migration text); filters keep the full list. This stops saves the database would refuse and forbids silent re-filing.

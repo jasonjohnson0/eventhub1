@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIES } from "@/lib/submissions.shared";
+import { savableCategory } from "@/lib/category-schema";
 
 export const submitSchema = z.object({
   // Which coordinator's calendar this event belongs to. Required -- there is
@@ -13,7 +13,7 @@ export const submitSchema = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().max(4000).optional().nullable(),
   location: z.string().trim().max(300).optional().nullable(),
-  category: z.enum(CATEGORIES).default("other"),
+  category: savableCategory.default("other"),
   start_time: z.string().min(8).max(40),
   // Optional -- organizers often don't know an exact end time, and a hard
   // requirement blocked submission entirely over that. submitEvent fills
@@ -35,6 +35,9 @@ export const submitSchema = z.object({
 export const reviewSchema = z.object({
   id: z.string().uuid(),
   notes: z.string().max(1000).optional().nullable(),
+  // The reviewer's own choice, only needed when the submitted category
+  // cannot be saved. Never filled in for them.
+  category: savableCategory.optional(),
 });
 
 export const listSchema = z.object({

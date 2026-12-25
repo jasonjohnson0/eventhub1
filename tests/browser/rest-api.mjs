@@ -82,6 +82,18 @@ let createdEventId = null;
   check('the list includes this coordinator\'s existing fixture event (Harvest Festival)',
     listBody.data.some((e) => e.id === HARVEST_UUID), JSON.stringify(listBody).slice(0, 300));
 
+  // A category the database cannot store yet is refused with the reason, not saved or re-filed.
+  const refused = await api('/api/v1/events', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'API Concert', start_time: '2027-06-02T18:00:00.000Z', end_time: '2027-06-02T20:00:00.000Z', category: 'music' }),
+  });
+  const refusedBody = await refused.text();
+  check('POST /api/v1/events with an unsupported category is a 422 that says why',
+    refused.status === 422 && refusedBody.includes("can't be saved yet") && refusedBody.includes('Music'), `${refused.status} ${refusedBody}`);
+  const afterRefusal = await (await fetch(`${MOCK}/__events`)).json();
+  check('nothing was saved for it, under any category', !afterRefusal.some((e) => e.title === 'API Concert'));
+
   const createRes = await api('/api/v1/events', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

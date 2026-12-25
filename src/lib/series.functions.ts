@@ -1,17 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
+import { savableCategory } from "@/lib/category-schema";
 import { z } from "zod";
 import { ianaTimeZone } from "@/lib/timezone-schema";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone";
 import { computeOccurrences } from "@/lib/recurrence";
-import { CATEGORIES } from "@/lib/categories";
 
 type EventUpdate = Database["public"]["Tables"]["events"]["Update"];
 type SeriesUpdate = Database["public"]["Tables"]["event_series"]["Update"];
 
 const isoDate = z.string().datetime({ offset: true });
-const categoryEnum = z.enum(CATEGORIES);
 
 // MAX_OCCURRENCES and computeOccurrences live in lib/recurrence.ts (pure, so
 // the DST unit suite imports the real code), same behavior as before.
@@ -24,7 +23,7 @@ export const createSeries = createServerFn({ method: "POST" })
         title: z.string().min(1).max(200),
         description: z.string().max(4000).nullable().optional(),
         location: z.string().max(300).nullable().optional(),
-        category: categoryEnum.default("other"),
+        category: savableCategory.default("other"),
         tags: z.array(z.string().min(1).max(40)).max(20).default([]),
         dtstart: isoDate,
         duration_minutes: z.number().int().positive().max(60 * 24 * 30),
@@ -97,7 +96,7 @@ export const updateSeriesInstance = createServerFn({ method: "POST" })
         title: z.string().min(1).max(200).optional(),
         description: z.string().max(4000).nullable().optional(),
         location: z.string().max(300).nullable().optional(),
-        category: categoryEnum.optional(),
+        category: savableCategory.optional(),
         tags: z.array(z.string().min(1).max(40)).max(20).optional(),
       })
       .parse(data),

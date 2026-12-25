@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { savableCategory } from "@/lib/category-schema";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CATEGORIES } from "@/lib/categories";
@@ -177,7 +178,7 @@ export const updateEventLocation = createServerFn({ method: "POST" })
 
 export const updateEventCategory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ eventId: z.string().uuid(), category: categoryEnum }).parse(data))
+  .inputValidator((data) => z.object({ eventId: z.string().uuid(), category: savableCategory }).parse(data))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("events")
