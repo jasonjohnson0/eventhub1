@@ -24,12 +24,12 @@ export const Route = createFileRoute("/_authenticated/submissions")({
   component: SubmissionsPage,
   head: () => ({
     meta: [
-      { title: "Event submissions queue — EventHub" },
+      { title: "Event submissions queue — EventHawk" },
       {
         name: "description",
         content: "Review, approve, or decline community event submissions before they hit the calendar.",
       },
-      { property: "og:title", content: "Event submissions queue — EventHub" },
+      { property: "og:title", content: "Event submissions queue — EventHawk" },
       {
         property: "og:description",
         content: "Coordinator queue for reviewing community-submitted events.",

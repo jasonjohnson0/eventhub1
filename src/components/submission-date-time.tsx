@@ -8,12 +8,19 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export function SubmissionDate({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function Hint({ id, error }: { id: string; error: string | undefined }) {
+  return error ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p> : null;
+}
+function Star() {
+  return <span aria-hidden className="text-destructive"> *</span>;
+}
+
+export function SubmissionDate({ value, onChange, error }: { value: string; onChange: (value: string) => void; error?: string | undefined }) {
   const [open, setOpen] = useState(false);
   return <div className="space-y-1.5">
-    <Label htmlFor="submission-date">Date</Label>
+    <Label htmlFor="submission-date">Date<Star /></Label>
     <div className="flex gap-2">
-      <Input id="submission-date" type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input id="submission-date" type="date" aria-required="true" aria-invalid={!!error} aria-describedby={error ? "submission-date-error" : undefined} value={value} onChange={(event) => onChange(event.target.value)} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild><Button type="button" variant="outline" size="icon" aria-label="Choose event date" title="Choose event date"><CalendarDays /></Button></PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="end">
@@ -25,16 +32,17 @@ export function SubmissionDate({ value, onChange }: { value: string; onChange: (
         </PopoverContent>
       </Popover>
     </div>
+    <Hint id="submission-date" error={error} />
   </div>;
 }
 
-export function SubmissionTime({ label, id, value, onChange }: { label: string; id: string; value: string; onChange: (value: string) => void }) {
+export function SubmissionTime({ label, id, value, onChange, required, error }: { label: string; id: string; value: string; onChange: (value: string) => void; required?: boolean; error?: string | undefined }) {
   const [open, setOpen] = useState(false);
   const [hour, minute] = (value || "18:00").split(":");
   return <div className="space-y-1.5">
-    <Label htmlFor={id}>{label}</Label>
+    <Label htmlFor={id}>{label}{required ? <Star /> : null}</Label>
     <div className="flex gap-2">
-      <Input id={id} type="time" value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input id={id} type="time" aria-required={required ? "true" : undefined} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} value={value} onChange={(event) => onChange(event.target.value)} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild><Button type="button" variant="outline" size="icon" aria-label={`Choose ${label.toLowerCase()}`} title={`Choose ${label.toLowerCase()}`}><Clock /></Button></PopoverTrigger>
         <PopoverContent className="w-64 space-y-3" align="end">
@@ -52,5 +60,6 @@ export function SubmissionTime({ label, id, value, onChange }: { label: string; 
         </PopoverContent>
       </Popover>
     </div>
+    <Hint id={id} error={error} />
   </div>;
 }

@@ -116,7 +116,7 @@ export const sendTestChatNotification = createServerFn({ method: "POST" })
       .eq("coordinator_id", context.userId)
       .maybeSingle();
     const name = profile?.company_name || "your calendar";
-    const body = data.target === "slack" ? { text: `EventHub connected for ${name}.` } : { content: `EventHub connected for ${name}.` };
+    const body = data.target === "slack" ? { text: `EventHawk connected for ${name}.` } : { content: `EventHawk connected for ${name}.` };
     const res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },

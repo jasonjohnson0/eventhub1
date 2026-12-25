@@ -28,8 +28,8 @@ async def main():
                 html=await r.text()
                 assert '<script' not in html.lower() and '<iframe' not in html.lower()
                 assert 'Harvest Festival' not in html and 'Farmers Market' not in html,view
-                assert 'County Today calendar' in html and 'powered by EventHub' in html,view
-            print('PASS embeds: all 5 views are script-free, tenant-scoped and retain EventHub credit')
+                assert 'County Today calendar' in html and 'powered by EventHawk' in html,view
+            print('PASS embeds: all 5 views are script-free, tenant-scoped and retain EventHawk credit')
             # No JS allowed in the host: hostile global CSS cannot wash out the fragment.
             html=await (await c.request.get(BASE+'/api/embed/county-today?view=feed')).text()
             await page.set_content('<html><body><style>a,div,span,p {color:red!important;font-size:48px!important} body {margin:0}</style>'+html+'</body></html>',wait_until='domcontentloaded')

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/events/$id/analytics")({
   component: AnalyticsPage,
-  head: () => ({ meta: [{ title: "Analytics — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Analytics — EventHawk" }] }),
 });
 
 type Data = Awaited<ReturnType<typeof getEventAnalytics>>;

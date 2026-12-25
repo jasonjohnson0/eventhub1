@@ -9,10 +9,10 @@ const projectRef = import.meta.env['VITE_SUPABASE_PROJECT_ID'] ?? "project-ref-u
 
 export default defineMcp({
   name: "eventhub",
-  title: "EventHub",
+  title: "EventHawk",
   version: "0.1.0",
   instructions:
-    "Tools for EventHub, a community event calendar. Use `list_events` and `get_event` to read the calendar, `create_event` and `update_event` to manage events owned by the signed-in user, and `list_venues` to look up venues.",
+    "Tools for EventHawk, a community event calendar. Use `list_events` and `get_event` to read the calendar, `create_event` and `update_event` to manage events owned by the signed-in user, and `list_venues` to look up venues.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",

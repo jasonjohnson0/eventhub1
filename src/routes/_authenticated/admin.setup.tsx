@@ -28,7 +28,7 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_authenticated/admin/setup")({
   validateSearch: searchSchema,
   component: SetupPage,
-  head: () => ({ meta: [{ title: "Setup — EventHub Admin" }] }),
+  head: () => ({ meta: [{ title: "Setup — EventHawk Admin" }] }),
 });
 
 type ProviderChoice = Exclude<EmailProviderName, "none">;
@@ -181,7 +181,7 @@ function SetupPage() {
   return (
     <div className="space-y-6">
       <div className="rounded-lg border bg-gradient-to-br from-primary/10 to-transparent p-6">
-        <h2 className="text-2xl font-bold">🎉 Welcome to EventHub</h2>
+        <h2 className="text-2xl font-bold">🎉 Welcome to EventHawk</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Let's activate payments and email. Buyers add their own keys here — no code required.
         </p>

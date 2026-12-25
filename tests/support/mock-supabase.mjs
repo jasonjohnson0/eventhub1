@@ -1,6 +1,6 @@
 /**
  * A tiny stand-in for Supabase, speaking just enough PostgREST and GoTrue for
- * EventHub's public pages.
+ * EventHawk's public pages.
  *
  * Pointing VITE_SUPABASE_URL and SUPABASE_URL at this lets both the browser and
  * the server loader hit the same fixtures, which is the only way to exercise a
@@ -495,10 +495,29 @@ function handle(req, res) {
 
   // The coordinator lookup goes through an RPC now, not a table select,
   // because production does not grant anon SELECT on coordinator_profiles.
+  // A calendar's public address: slug, own domain and demo flag.
+  if (path === '/rest/v1/rpc/get_calendar_public_meta') {
+    let args = {};
+    try { args = JSON.parse(req.__body || '{}'); } catch {}
+    const row = COORDINATORS.find((c) => c.setup_completed_at && c.slug && (
+      (args.p_slug && (c.slug === args.p_slug || (c.slug_aliases ?? []).includes(args.p_slug))) ||
+      (args.p_coordinator_id && c.coordinator_id === args.p_coordinator_id))) ?? null;
+    return send(row ? [{
+      coordinator_id: row.coordinator_id, slug: row.slug, company_name: row.company_name,
+      custom_domain: row.custom_domain || null, is_demo: row.is_demo === true,
+      logo_url: row.logo_url ?? null, primary_color: row.primary_color ?? null,
+    }] : []);
+  }
+  if (path === '/rest/v1/rpc/get_public_calendar_directory') {
+    return send(COORDINATORS
+      .filter((c) => c.setup_completed_at && c.slug && !c.is_demo)
+      .map((c) => ({ coordinator_id: c.coordinator_id, slug: c.slug, company_name: c.company_name, logo_url: c.logo_url ?? null, custom_domain: c.custom_domain || null })));
+  }
+
   if (path === '/rest/v1/rpc/get_public_coordinator_profile') {
     let slug = null;
     try { slug = JSON.parse(req.__body || '{}').p_slug ?? null; } catch {}
-    const row = COORDINATORS.find((c) => c.slug === slug) ?? null;
+    const row = COORDINATORS.find((c) => c.slug === slug) ?? COORDINATORS.find((c) => (c.slug_aliases ?? []).includes(slug)) ?? null;
     return send(row ? [row] : []);
   }
 
@@ -728,7 +747,7 @@ function handle(req, res) {
   // platform_config: only ever answers with the test outbox, and only while
   // a test has enabled it; otherwise "no row" (email unconfigured), as before.
   if (path === '/rest/v1/platform_config' && req.method === 'GET' && outboxEnabled) {
-    const row = { email_provider: 'outbox', email_api_key: null, email_from_name: 'EventHub Test',
+    const row = { email_provider: 'outbox', email_api_key: null, email_from_name: 'EventHawk Test',
       email_from_address: 'noreply@events.example', email_extra: null, email_configured: true };
     return send(wantsObject ? row : [row]);
   }
@@ -1192,7 +1211,7 @@ function handle(req, res) {
   if (path === '/rest/v1/rpc/get_public_coordinator_list') {
     return send(
       COORDINATORS
-        .filter((c) => c.setup_completed_at)
+        .filter((c) => c.setup_completed_at && !c.is_demo)
         .map((c) => ({ slug: c.slug, company_name: c.company_name, logo_url: c.logo_url })),
     );
   }

@@ -14,7 +14,7 @@ import { formatCents, STATUS_LABEL } from "@/lib/sponsor-pricing";
 export const Route = createFileRoute("/_authenticated/sponsorships/$id")({
   head: () => ({
     meta: [
-      { title: "Sponsorship — Dothan Today" },
+      { title: "Sponsorship — EventHawk" },
       { name: "description", content: "Status and results for your sponsorship." },
     ],
   }),

@@ -10,8 +10,8 @@ export const Route = createFileRoute("/marketing/subscribe")({
   component: SubscribePage,
   head: () => ({
     meta: [
-      { title: "Join the EventHub newsletter" },
-      { name: "description", content: "Subscribe to EventHub for weekly event highlights and updates." },
+      { title: "Join the EventHawk newsletter" },
+      { name: "description", content: "Subscribe to EventHawk for weekly event highlights and updates." },
     ],
   }),
 });
@@ -48,7 +48,7 @@ function SubscribePage() {
     <div className="mx-auto flex min-h-screen max-w-lg items-center px-4 py-16">
       <Card className="w-full">
         <CardHeader>
-          <CardTitle>Join the EventHub newsletter</CardTitle>
+          <CardTitle>Join the EventHawk newsletter</CardTitle>
           <CardDescription>
             Weekly highlights of new events near you. Double opt-in — we'll email you to confirm.
           </CardDescription>
@@ -101,7 +101,7 @@ function SubscribePage() {
                   className="mt-1"
                 />
                 <span>
-                  I agree to receive marketing emails from EventHub. I can unsubscribe at any time.
+                  I agree to receive marketing emails from EventHawk. I can unsubscribe at any time.
                 </span>
               </label>
               <Button type="submit" disabled={submitting} className="w-full">

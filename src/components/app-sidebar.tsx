@@ -97,7 +97,7 @@ export function AppSidebar({
       <SidebarHeader className="px-3 pt-4">
         <Link to="/" className="flex items-center gap-2 text-lg font-bold">
           <span className="inline-block h-6 w-6 rounded-md bg-gradient-to-br from-fuchsia-500 to-violet-500" />
-          {!collapsed && <span>EventHub</span>}
+          {!collapsed && <span>EventHawk</span>}
         </Link>
       </SidebarHeader>
       <SidebarContent>

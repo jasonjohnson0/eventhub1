@@ -1,52 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { SiteFooter } from "@/components/site-footer";
-import { PartyPopper, Check, X, ArrowRight } from "lucide-react";
-import thumbnail from "@/assets/gumroad-thumbnail.jpg";
-import shot01 from "@/assets/tour/01-hero.jpg";
-import shot02 from "@/assets/tour/02-grid.jpg";
-import shot03 from "@/assets/tour/03-category.jpg";
-import shot04 from "@/assets/tour/04-search.jpg";
-import shot05 from "@/assets/tour/05-datefilter.jpg";
-import shot06 from "@/assets/tour/06-detail.jpg";
-import shot07 from "@/assets/tour/07-detail-rsvp.jpg";
-import shot08 from "@/assets/tour/08-detail-more.jpg";
-import shot09 from "@/assets/tour/09-submit.jpg";
-import shot10 from "@/assets/tour/10-submit-form.jpg";
-import shot11 from "@/assets/tour/11-signin.jpg";
-import shot12 from "@/assets/tour/12-signup.jpg";
-import shot13 from "@/assets/tour/13-mobile-detail.jpg";
-import shot14 from "@/assets/tour/14-mobile-submit.jpg";
-import shot15 from "@/assets/tour/15-subscribe.jpg";
-import shot16 from "@/assets/tour/16-mobile.jpg";
+import { PlatformHeader } from "@/components/platform-header";
+import { SampleCalendar, START_CALENDAR_SEARCH } from "@/components/marketing-sections";
+import { EXAMPLE_CALENDAR_LABEL, EXAMPLE_CALENDAR_SLUG } from "@/lib/brand";
+import { Check, X, ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/tour")({
-  // Was a client-side useEffect fetch -- real numbers, but only ever
-  // visible after hydration, so SSR (and any crawler) saw permanent "—"
-  // placeholders. Resolving it in the loader means the platform-wide stats
-  // are correct on first paint, same reasoning as c.$slug.tsx's loader.
-  loader: async () => {
-    const { data } = await supabase
-      .from("events")
-      .select("category")
-      .eq("status", "approved")
-      // biome-ignore lint/suspicious/noExplicitAny: visibility not yet in generated types
-      .eq("visibility" as any, "public")
-      .limit(500);
-    const rows = data ?? [];
-    return { events: rows.length, categories: new Set(rows.map((r) => r.category)).size };
-  },
   head: () => ({
     meta: [
-      { title: "Product Tour — EventHub Community Calendar Platform" },
+      { title: "Product tour — EventHawk" },
       {
         name: "description",
         content:
-          "See EventHub in action: a white-label community event calendar with paid tickets, sponsorships and zero platform fees. We never take a cut of your revenue.",
+          "See EventHawk in action: a white-label community event calendar with paid tickets, sponsorships and zero platform fees. We never take a cut of your revenue.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "EventHub — No platform fee on your event revenue" },
+      { property: "og:title", content: "EventHawk — No platform fee on your event revenue" },
       {
         property: "og:description",
         content:
@@ -58,27 +28,6 @@ export const Route = createFileRoute("/tour")({
   component: TourPage,
 });
 
-const SHOTS: { src: string; title: string; blurb: string; group: string; tall?: boolean }[] = [
-  { src: shot01, group: "Discovery", title: "Public calendar hero", blurb: "Confetti, category pills and instant search — no login wall." },
-  { src: shot02, group: "Discovery", title: "Event grid", blurb: "Colorful cards with date, venue and going count." },
-  { src: shot03, group: "Discovery", title: "Full listing", blurb: "Every approved event in the region on one scrollable page." },
-  { src: shot04, group: "Discovery", title: "Keyword search", blurb: "Type-ahead filtering across titles, venues and descriptions." },
-  { src: shot05, group: "Discovery", title: "Date filters", blurb: "This week / this month scoping in a single tap." },
-  { src: shot06, group: "Event page", title: "Event detail", blurb: "Cover art, time, venue, hybrid join link and share row." },
-  { src: shot07, group: "Event page", title: "RSVP & capacity", blurb: "Save your spot, capacity limits and automatic waitlists." },
-  { src: shot08, group: "Event page", title: "Sponsor slots", blurb: "Sellable ad positions with live pricing on every event." },
-  { src: shot09, group: "Submissions", title: "Community submission", blurb: "Anyone can propose an event — no account required." },
-  { src: shot10, group: "Submissions", title: "Submission form", blurb: "Date, venue, category and image, straight into the review queue." },
-  { src: shot11, group: "Accounts", title: "Sign in", blurb: "Google, Apple or email for coordinators, staff and admins." },
-  { src: shot12, group: "Accounts", title: "Create account", blurb: "Self-serve signup that lands in the coordinator workspace." },
-  { src: shot13, group: "Mobile", title: "Event page on mobile", blurb: "Fully responsive detail pages for on-the-go attendees.", tall: true },
-  { src: shot14, group: "Mobile", title: "Submit from a phone", blurb: "The submission flow works from any device.", tall: true },
-  { src: shot15, group: "Accounts", title: "Newsletter opt-in", blurb: "Double opt-in subscriber capture built into the calendar." },
-  { src: shot16, group: "Mobile", title: "Mobile discovery", blurb: "The full calendar, thumb-friendly.", tall: true },
-];
-
-const GROUPS = ["Discovery", "Event page", "Submissions", "Accounts", "Mobile"] as const;
-
 const FEATURES = [
   ["🎟️", "Paid ticketing", "Your own Stripe keys. Money lands in your account, not ours."],
   ["💸", "Sponsorship revenue", "Sell ad slots and event sponsorships directly on your calendar."],
@@ -89,19 +38,10 @@ const FEATURES = [
 ];
 
 function TourPage() {
-  const stats = Route.useLoaderData();
 
   return (
     <div className="min-h-screen bg-white">
-      <header className="flex items-center justify-between px-6 py-5">
-        <Link to="/events" className="flex items-center gap-2 text-lg font-black text-slate-900">
-          <PartyPopper className="h-6 w-6 text-fuchsia-500" />
-          EventHub
-        </Link>
-        <Button asChild size="sm" className="rounded-full">
-          <Link to="/events">Browse the live calendar</Link>
-        </Button>
-      </header>
+      <PlatformHeader />
 
       {/* Hero */}
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-6 pb-16 pt-8 md:grid-cols-2">
@@ -117,28 +57,22 @@ function TourPage() {
             . We don't take a cut.
           </h1>
           <p className="mt-5 max-w-md text-lg text-slate-600">
-            EventHub is a white-label community event calendar you own outright. Sell tickets and sponsorships with
+            EventHawk is a white-label community event calendar you own outright. Sell tickets and sponsorships with
             your own Stripe account — no per-ticket cut, no Eventbrite fees, no platform tax. You still pay Stripe's
             own processing cost, same as anywhere else.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg" className="rounded-full">
-              <Link to="/events">
-                See it live <ArrowRight className="ml-1 h-4 w-4" />
+              <Link to="/$slug" params={{ slug: EXAMPLE_CALENDAR_SLUG }}>
+                See a live example <ArrowRight className="ml-1 h-4 w-4" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="rounded-full">
-              <Link to="/setup">Start your calendar</Link>
+              <Link to="/auth" search={START_CALENDAR_SEARCH}>Start your calendar</Link>
             </Button>
           </div>
         </div>
-        <img
-          src={thumbnail}
-          alt="EventHub — no platform fee, no Eventbrite fees"
-          width={600}
-          height={600}
-          className="mx-auto w-full max-w-sm rounded-3xl shadow-2xl"
-        />
+        <SampleCalendar />
       </section>
 
       {/* Fee comparison */}
@@ -161,7 +95,7 @@ function TourPage() {
             </div>
             <div className="rounded-3xl border-2 border-fuchsia-300 bg-white p-8 shadow-lg">
               <h3 className="flex items-center gap-2 text-lg font-bold text-fuchsia-600">
-                <Check className="h-5 w-5" /> EventHub
+                <Check className="h-5 w-5" /> EventHawk
               </h3>
               <p className="mt-4 text-4xl font-black text-slate-900">
                 $24.28 <span className="text-base font-semibold">to you</span>
@@ -174,43 +108,6 @@ function TourPage() {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Screenshot tour */}
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-center text-3xl font-black text-slate-900">Take the tour</h2>
-        <p className="mx-auto mt-3 max-w-xl text-center text-slate-600">
-          All 16 screenshots below are captured from this live deployment — not mockups.
-        </p>
-        {GROUPS.map((g) => {
-          const items = SHOTS.filter((s) => s.group === g);
-          return (
-            <div key={g} className="mt-14">
-              <h3 className="mb-6 text-xs font-bold uppercase tracking-[0.2em] text-fuchsia-600">{g}</h3>
-              <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-                {items.map((s) => (
-                  <figure
-                    key={s.title}
-                    className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-xl"
-                  >
-                    <div className={`overflow-hidden bg-slate-50 ${s.tall ? "flex justify-center" : ""}`}>
-                      <img
-                        src={s.src}
-                        alt={s.title}
-                        loading="lazy"
-                        className={`transition-transform duration-500 group-hover:scale-[1.03] ${s.tall ? "h-64 w-auto object-cover object-top" : "w-full"}`}
-                      />
-                    </div>
-                    <figcaption className="border-t border-slate-100 p-4">
-                      <h4 className="text-sm font-bold text-slate-900">{s.title}</h4>
-                      <p className="mt-1 text-xs text-slate-500">{s.blurb}</p>
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
-            </div>
-          );
-        })}
       </section>
 
       {/* Features */}
@@ -229,38 +126,25 @@ function TourPage() {
         </div>
       </section>
 
-      {/* Case study */}
+      {/* Live example: a link only. No live listings or figures on sales pages. */}
       <section className="mx-auto max-w-5xl px-6 py-20">
         <div className="overflow-hidden rounded-3xl bg-slate-900 p-10 text-white">
-          <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">Built with EventHub</div>
-          <h2 className="mt-3 text-3xl font-black">Real communities, already running on EventHub</h2>
-          <p className="mt-3 max-w-2xl text-white/70">
-            Jacksonville, FL is one flagship deployment: real, upcoming events from Riverside Arts Market, the
-            Florida Theatre, VyStar Veterans Memorial Arena, 121 Financial Ballpark, local tech meetups and civic
-            groups, with a public submission queue open to the whole community — one of several community calendars
-            live on the platform today.
+          <h2 className="text-3xl font-black">See a calendar running on EventHawk</h2>
+          <p className="mt-3 max-w-2xl text-white/80">
+            {EXAMPLE_CALENDAR_LABEL} is a community calendar with a public submission queue, running on its own domain.
           </p>
-          <div className="mt-8 grid gap-6 sm:grid-cols-3">
-            <Stat value={String(stats.events)} label="Approved events live, platform-wide" />
-            <Stat value={String(stats.categories)} label="Categories represented, platform-wide" />
-            <Stat value="$0" label="Paid in platform fees" />
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild size="lg" className="rounded-full bg-white text-slate-900 hover:bg-white/90">
+              <Link to="/$slug" params={{ slug: EXAMPLE_CALENDAR_SLUG }}>See a live example</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="rounded-full border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white">
+              <Link to="/auth" search={START_CALENDAR_SEARCH}>Start your calendar</Link>
+            </Button>
           </div>
-          <Button asChild size="lg" className="mt-8 rounded-full bg-white text-slate-900 hover:bg-white/90">
-            <Link to="/events">Explore the live calendar</Link>
-          </Button>
         </div>
       </section>
 
       <SiteFooter />
-    </div>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-2xl bg-white/10 p-5">
-      <div className="text-4xl font-black">{value}</div>
-      <div className="mt-1 text-sm text-white/60">{label}</div>
     </div>
   );
 }

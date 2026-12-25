@@ -60,7 +60,7 @@ export const Route = createFileRoute("/events/$id")({
   validateSearch: (s) => searchSchema.parse(s),
   // Separate from (and in addition to) the component's own rich client-side
   // fetch below -- this one small server round trip is just so <head> and
-  // JSON-LD are per-event instead of the same static "Event — EventHub"
+  // JSON-LD are per-event instead of the same static "Event — EventHawk"
   // title on all of them, and so a crawler sees real content without
   // running JS.
   loader: async ({ params }) => getEventMeta({ data: { id: params.id } }),
@@ -69,8 +69,8 @@ export const Route = createFileRoute("/events/$id")({
     if (!m) {
       return {
         meta: [
-          { title: "Event — EventHub" },
-          { name: "description", content: "Event details on EventHub." },
+          { title: "Event — EventHawk" },
+          { name: "description", content: "Event details on EventHawk." },
           { name: "robots", content: "noindex" },
         ],
       };
@@ -79,7 +79,8 @@ export const Route = createFileRoute("/events/$id")({
     const description =
       m.description?.slice(0, 200) ||
       `${m.title}${m.location ? ` at ${m.location}` : ""} — see details, RSVP and tickets.`;
-    const url = siteUrl(`/events/${m.id}`);
+    // On the calendar's own domain when it has one.
+    const url = m.calendar?.origin ? `${m.calendar.origin}/events/${m.id}` : siteUrl(`/events/${m.id}`);
     const jsonLd = {
       "@context": "https://schema.org",
       "@type": "Event",
@@ -100,6 +101,7 @@ export const Route = createFileRoute("/events/$id")({
       meta: [
         { title },
         { name: "description", content: description },
+        ...(m.calendar?.isDemo ? [{ name: "robots", content: "noindex, nofollow" }] : []),
         { property: "og:type", content: "website" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
@@ -260,6 +262,7 @@ const DEMO_SPONSOR_SLOTS = [
 
 function PublicEventDetail() {
   const { id } = Route.useParams();
+  const meta = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate();
   const [data, setData] = useState<Detail | null>(null);
@@ -638,18 +641,24 @@ function PublicEventDetail() {
   const availableSponsorSlots = sponsorSlots.filter(
     (s) => s.status === "available" || s.status === "reserved",
   );
+  const calendarName = meta?.calendar?.name ?? coordinatorName ?? "Calendar";
   const activeSponsors = sponsors.filter((s) => s.status === "paid");
   const adsBySlot = new Map(sponsorAds.map((a) => [a.slot_id, a]));
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50/60 via-white to-white">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <Link
-          to="/events"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-fuchsia-600"
-        >
-          <ArrowLeft className="h-4 w-4" /> All events
-        </Link>
+        {coordinatorSlug ? (
+          <Link
+            to="/c/$slug"
+            params={{ slug: coordinatorSlug }}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-fuchsia-700"
+          >
+            <ArrowLeft className="h-4 w-4" /> All events
+          </Link>
+        ) : (
+          <span />
+        )}
         <div className="flex items-center gap-3">
           {isOwner && (
             <Button asChild size="sm" variant="outline" className="rounded-full">
@@ -658,9 +667,17 @@ function PublicEventDetail() {
               </Link>
             </Button>
           )}
-          <Link to="/events" className="flex items-center gap-2 font-black text-slate-900">
-            <PartyPopper className="h-5 w-5 text-fuchsia-500" /> EventHub
-          </Link>
+          {coordinatorSlug ? (
+            <Link
+              to="/c/$slug"
+              params={{ slug: coordinatorSlug }}
+              data-testid="event-calendar-name"
+              className="flex min-w-0 items-center gap-2 font-black text-slate-900"
+            >
+              <PartyPopper className="h-5 w-5 shrink-0 text-fuchsia-500" />
+              <span className="truncate">{calendarName}</span>
+            </Link>
+          ) : null}
         </div>
       </header>
 
@@ -1199,7 +1216,11 @@ function PublicEventDetail() {
               Close
             </Button>
             <Button asChild className="rounded-full">
-              <Link to="/events">See other events</Link>
+              {coordinatorSlug ? (
+                <Link to="/c/$slug" params={{ slug: coordinatorSlug }}>See other events</Link>
+              ) : (
+                <Link to="/events">Find a calendar</Link>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1229,6 +1250,7 @@ function PublicEventDetail() {
               <Link
                 to="/auth"
                 search={{
+                  intent: "attendee",
                   next: buyIntentTierId ? `/events/${id}?buy=${buyIntentTierId}` : `/events/${id}`,
                 }}
               >
@@ -1238,7 +1260,7 @@ function PublicEventDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <SiteFooter />
+      <SiteFooter {...(coordinatorSlug ? { tenant: { slug: coordinatorSlug, name: calendarName } } : {})} />
     </div>
   );
 }

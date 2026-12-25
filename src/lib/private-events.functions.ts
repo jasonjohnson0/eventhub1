@@ -70,7 +70,7 @@ async function admin() {
 
 async function origin(): Promise<string> {
   const { siteOrigin } = await import("@/lib/site-url");
-  return siteOrigin() || "https://eventhub1-eight.vercel.app";
+  return siteOrigin() || "https://eventhawk.com";
 }
 
 /** The event, if the caller may manage its guest list: a member of the

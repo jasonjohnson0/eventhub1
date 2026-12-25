@@ -5,12 +5,12 @@ export const Route = createFileRoute("/_authenticated/coordinator/settings/brand
   component: BrandingPage,
   head: () => ({
     meta: [
-      { title: "Branding — EventHub" },
+      { title: "Branding — EventHawk" },
       {
         name: "description",
         content: "Set your brand colors and custom CSS for your public calendar and embed.",
       },
-      { property: "og:title", content: "Branding — EventHub" },
+      { property: "og:title", content: "Branding — EventHawk" },
       { property: "og:description", content: "Colors and custom CSS for your community calendar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

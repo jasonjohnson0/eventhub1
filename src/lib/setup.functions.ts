@@ -187,15 +187,15 @@ export const testEmailConnection = createServerFn({ method: "POST" })
       {
         provider: data.provider,
         apiKey: data.api_key ?? "",
-        fromName: data.from_name ?? "EventHub",
+        fromName: data.from_name ?? "EventHawk",
         fromAddress: data.from_address ?? "",
         extra: data.mailgun_domain ? { mailgun_domain: data.mailgun_domain } : null,
       },
       {
         to: data.to_email,
-        subject: "EventHub test email",
-        html: `<p>This is a test message from your EventHub setup.</p><p>Provider: <strong>${data.provider}</strong></p>`,
-        text: `EventHub test email — provider: ${data.provider}`,
+        subject: "EventHawk test email",
+        html: `<p>This is a test message from your EventHawk setup.</p><p>Provider: <strong>${data.provider}</strong></p>`,
+        text: `EventHawk test email — provider: ${data.provider}`,
       },
     );
     return res;

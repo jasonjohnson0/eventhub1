@@ -34,7 +34,7 @@ export const Route = createFileRoute("/c/$slug_/speakers")({
         This calendar either does not exist or has not finished being set up.
       </p>
       <Link to="/events" className="mt-2 font-semibold text-fuchsia-600 hover:underline">
-        Browse all events
+        Find a calendar
       </Link>
     </div>
   ),

@@ -22,10 +22,10 @@ export const Route = createFileRoute("/embed")({
   component: EmbedExplainer,
   head: () => ({
     meta: [
-      { title: "Embed your calendar — EventHub" },
+      { title: "Embed your calendar — EventHawk" },
       {
         name: "description",
-        content: "Add a live EventHub calendar to your own website with a shortcode or iframe.",
+        content: "Add a live EventHawk calendar to your own website with a shortcode or iframe.",
       },
     ],
   }),
@@ -39,7 +39,7 @@ function EmbedExplainer() {
           <Code2 className="mx-auto h-10 w-10 text-primary" />
           <h1 className="text-2xl font-bold">Embed a calendar on your site</h1>
           <p className="text-muted-foreground">
-            Every EventHub coordinator gets a ready-to-paste WordPress shortcode and iframe
+            Every EventHawk coordinator gets a ready-to-paste WordPress shortcode and iframe
             snippet for their own calendar. Sign in to a coordinator account to get yours.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">

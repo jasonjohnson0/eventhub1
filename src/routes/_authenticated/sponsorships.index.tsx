@@ -9,7 +9,7 @@ import { formatCents, STATUS_LABEL } from "@/lib/sponsor-pricing";
 export const Route = createFileRoute("/_authenticated/sponsorships/")({
   head: () => ({
     meta: [
-      { title: "My sponsorships — Dothan Today" },
+      { title: "My sponsorships — EventHawk" },
       { name: "description", content: "Your sponsorships, their status and results." },
     ],
   }),

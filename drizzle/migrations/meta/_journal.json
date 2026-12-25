@@ -71,6 +71,13 @@
       "when": 1797528961837,
       "tag": "0009_calendar_page_layout_areas_featured_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798223041085,
+      "tag": "0010_eventhawk_slug_addresses_demo_flag",
+      "breakpoints": true
     }
   ]
 }

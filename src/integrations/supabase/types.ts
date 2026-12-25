@@ -394,6 +394,7 @@ export type Database = {
           header_image_url: string | null
           hero_tagline: string | null
           hero_video_url: string | null
+          is_demo: boolean
           language: string
           logo_url: string | null
           page_layout: string
@@ -406,6 +407,7 @@ export type Database = {
           show_nearby_events: boolean
           show_newsletter_signup: boolean
           slug: string | null
+          slug_aliases: string[]
           sub_areas: string[]
           terms_accepted_at: string | null
           timezone: string
@@ -436,6 +438,7 @@ export type Database = {
           header_image_url?: string | null
           hero_tagline?: string | null
           hero_video_url?: string | null
+          is_demo?: boolean
           language?: string
           logo_url?: string | null
           page_layout?: string
@@ -448,6 +451,7 @@ export type Database = {
           show_nearby_events?: boolean
           show_newsletter_signup?: boolean
           slug?: string | null
+          slug_aliases?: string[]
           sub_areas?: string[]
           terms_accepted_at?: string | null
           timezone?: string
@@ -477,6 +481,7 @@ export type Database = {
           header_image_url?: string | null
           hero_tagline?: string | null
           hero_video_url?: string | null
+          is_demo?: boolean
           language?: string
           logo_url?: string | null
           page_layout?: string
@@ -489,6 +494,7 @@ export type Database = {
           show_nearby_events?: boolean
           show_newsletter_signup?: boolean
           slug?: string | null
+          slug_aliases?: string[]
           sub_areas?: string[]
           terms_accepted_at?: string | null
           timezone?: string
@@ -2636,6 +2642,18 @@ export type Database = {
           unpaid_cents: number
         }[]
       }
+      get_calendar_public_meta: {
+        Args: { p_coordinator_id?: string; p_slug?: string }
+        Returns: {
+          company_name: string
+          coordinator_id: string
+          custom_domain: string
+          is_demo: boolean
+          logo_url: string
+          primary_color: string
+          slug: string
+        }[]
+      }
       get_campaign_ad_destination: {
         Args: { p_campaign_id: string }
         Returns: string
@@ -2752,6 +2770,16 @@ export type Database = {
           unique_clickers: number
           unique_viewers: number
           views: number
+        }[]
+      }
+      get_public_calendar_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          company_name: string
+          coordinator_id: string
+          custom_domain: string
+          logo_url: string
+          slug: string
         }[]
       }
       get_public_coordinator_list: {

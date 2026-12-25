@@ -8,7 +8,7 @@
 const HOST_RE = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 /** Hosts owned by the platform or its hosting, never claimable by a calendar. */
-const RESERVED_SUFFIXES = ["lovable.app", "lovable.dev", "lovableproject.com", "localhost"];
+const RESERVED_SUFFIXES = ["lovable.app", "lovable.dev", "lovableproject.com", "localhost", "eventhawk.com"];
 
 export function stripWww(host: string): string {
   return host.replace(/^www\./, "");

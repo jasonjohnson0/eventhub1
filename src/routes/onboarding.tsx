@@ -72,16 +72,16 @@ export const Route = createFileRoute("/onboarding")({
   component: OnboardingWizard,
   head: () => ({
     meta: [
-      { title: "Coordinator setup wizard — EventHub" },
+      { title: "Coordinator setup wizard — EventHawk" },
       {
         name: "description",
         content:
-          "Set up your EventHub community calendar: profile, branding, address, email delivery, payments and DNS — in a few guided steps.",
+          "Set up your EventHawk community calendar: profile, branding, address, email delivery, payments and DNS — in a few guided steps.",
       },
-      { property: "og:title", content: "Coordinator setup wizard — EventHub" },
+      { property: "og:title", content: "Coordinator setup wizard — EventHawk" },
       {
         property: "og:description",
-        content: "Guided setup for your community event calendar on EventHub.",
+        content: "Guided setup for your community event calendar on EventHawk.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -695,7 +695,7 @@ function OnboardingWizard() {
                 <div className="rounded-lg border bg-accent/30 p-4 text-sm">
                   <Badge className="mb-2">Default</Badge>
                   <p>
-                    Leave this blank to use the built-in EventHub Stripe account. Add your own keys
+                    Leave this blank to use the built-in EventHawk Stripe account. Add your own keys
                     only if payouts should land in your Stripe account.
                   </p>
                 </div>

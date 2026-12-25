@@ -76,7 +76,7 @@ check('changing height updates the copyable snippet', updated.includes('height="
 check('toggling the border updates the copyable snippet', updated.includes('border:1px solid'), updated);
 
 check('the WordPress hint links to a real download, not just instructions',
-  (await page.innerText('body')).includes('EventHub Calendar plugin (.zip)'));
+  (await page.innerText('body')).includes('EventHawk Calendar plugin (.zip)'));
 
 await browser.close();
 

@@ -5,12 +5,12 @@ export const Route = createFileRoute("/_authenticated/coordinator/settings/styli
   component: StylingPage,
   head: () => ({
     meta: [
-      { title: "Calendar styling — EventHub" },
+      { title: "Calendar styling — EventHawk" },
       {
         name: "description",
         content: "Pick a holiday look for your public calendar -- no CSS required.",
       },
-      { property: "og:title", content: "Calendar styling — EventHub" },
+      { property: "og:title", content: "Calendar styling — EventHawk" },
       { property: "og:description", content: "Pick a holiday look for your public calendar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

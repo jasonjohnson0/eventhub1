@@ -94,7 +94,7 @@ export function GeoFilter({ geo, onChange, matchCount, effectiveRadius = geo.rad
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="ZIP code or City, State (e.g. 36301 or Dothan, AL)"
+              placeholder="ZIP code or City, State (e.g. 32446 or Marianna, FL)"
               aria-label="ZIP code or City, State"
               inputMode="text"
               className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"

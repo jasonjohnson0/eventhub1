@@ -5,9 +5,9 @@ export const Route = createFileRoute("/_authenticated/coordinator/settings/venue
   component: VenuesPage,
   head: () => ({
     meta: [
-      { title: "Venue manager — EventHub" },
+      { title: "Venue manager — EventHawk" },
       { name: "description", content: "Create and manage the venues your community events take place at." },
-      { property: "og:title", content: "Venue manager — EventHub" },
+      { property: "og:title", content: "Venue manager — EventHawk" },
       { property: "og:description", content: "Create and manage venues for your event calendar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

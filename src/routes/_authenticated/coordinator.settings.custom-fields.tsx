@@ -5,9 +5,9 @@ export const Route = createFileRoute("/_authenticated/coordinator/settings/custo
   component: CustomFieldsPage,
   head: () => ({
     meta: [
-      { title: "Custom event fields — EventHub" },
+      { title: "Custom event fields — EventHawk" },
       { name: "description", content: "Define extra fields that appear on your event creation form." },
-      { property: "og:title", content: "Custom event fields — EventHub" },
+      { property: "og:title", content: "Custom event fields — EventHawk" },
       { property: "og:description", content: "Define extra fields for your event creation form." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

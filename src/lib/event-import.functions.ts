@@ -145,7 +145,7 @@ export const fetchIcsFromUrl = createServerFn({ method: "POST" })
       try {
         res = await fetch(url.toString(), {
           redirect: "manual",
-          headers: { accept: "text/calendar, text/plain;q=0.9, */*;q=0.5", "user-agent": "EventHub-Import/1.0" },
+          headers: { accept: "text/calendar, text/plain;q=0.9, */*;q=0.5", "user-agent": "EventHawk-Import/1.0" },
           signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         });
       } catch (e) {

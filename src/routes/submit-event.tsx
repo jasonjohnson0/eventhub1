@@ -20,7 +20,10 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { submitEvent } from "@/lib/submissions.functions";
 import type { SubmissionCategory } from "@/lib/submissions.shared";
-import { getPublicCoordinator, getSiteCoordinator, listLiveCoordinators } from "@/lib/coordinator.functions";
+import { getHostCoordinatorSlug, getPublicCoordinator, getSiteCoordinator, listLiveCoordinators } from "@/lib/coordinator.functions";
+import { composeLocation, validateSubmission, type SubmissionErrorKey, type SubmissionErrors } from "@/lib/submission-form";
+import { PlatformHeader } from "@/components/platform-header";
+import { pageTitle } from "@/lib/brand";
 import { SubmissionDate, SubmissionTime } from "@/components/submission-date-time";
 import {
   DRAFT_FIELDS,
@@ -40,15 +43,15 @@ export const Route = createFileRoute("/submit-event")({
   validateSearch: (s) => searchSchema.parse(s),
   head: () => ({
     meta: [
-      { title: "Submit a community event — EventHub" },
+      { title: pageTitle("Submit an event") },
       {
         name: "description",
-        content: "Share your event with a community calendar. Submit the details and a coordinator will review it.",
+        content: "Send your event to a community calendar. The calendar's admin reviews it before it appears.",
       },
-      { property: "og:title", content: "Submit a community event — EventHub" },
+      { property: "og:title", content: pageTitle("Submit an event") },
       {
         property: "og:description",
-        content: "Tell us about your event and we'll add it to the community calendar.",
+        content: "Send your event to a community calendar for review.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -96,7 +99,10 @@ function SubmitEventPage() {
       // exactly one community: lock the form to it instead of listing every
       // community on the platform to its visitors. Only the multi-community
       // network home (no slug configured) gets the full picker.
-      getSiteCoordinator()
+      // On a calendar's own address the form belongs to that calendar.
+      getHostCoordinatorSlug()
+        .catch(() => null)
+        .then((hostSlug) => (hostSlug ? getPublicCoordinator({ data: { slug: hostSlug } }) : getSiteCoordinator()))
         .then(async (site) => {
           if (site) {
             setCoordinatorSlug(site.slug);
@@ -115,8 +121,12 @@ function SubmitEventPage() {
     contact_name: "",
     title: "",
     description: "",
-    location: "",
-    category: "other" as SubmissionCategory,
+    venue: "",
+    address: "",
+    city: "",
+    zip: "",
+    // Deliberately empty: the visitor is asked to choose, never filed under Other for them.
+    category: "" as SubmissionCategory | "",
     date: "",
     start: "",
     end: "",
@@ -133,6 +143,19 @@ function SubmitEventPage() {
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [errors, setErrors] = useState<SubmissionErrors>({});
+  const clearError = (key: SubmissionErrorKey) =>
+    setErrors((old) => {
+      if (!old[key]) return old;
+      const rest = { ...old };
+      delete rest[key];
+      return rest;
+    });
+  /** Updates one box and clears its message as the visitor fixes it. */
+  const setField = (key: keyof typeof form, value: string) => {
+    setForm((old) => ({ ...old, [key]: value }));
+    clearError(key as SubmissionErrorKey);
+  };
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -145,7 +168,7 @@ function SubmitEventPage() {
     try {
       const draft = parseDraft(window.sessionStorage.getItem(SUBMISSION_DRAFT_KEY));
       if (draft) {
-        setForm((old) => ({ ...old, ...draft.fields, category: draft.fields.category as SubmissionCategory }));
+        setForm((old) => ({ ...old, ...draft.fields, category: draft.fields.category as SubmissionCategory | "" }));
         if (draft.area) setArea(draft.area);
         setRestored(true);
       }
@@ -187,8 +210,15 @@ function SubmitEventPage() {
   };
 
   const submit = async () => {
-    if (!coordinatorSlug) return toast.error("Choose which community calendar this is for");
-    if (!form.date || !form.start) return toast.error("Add a date and start time");
+    const found = validateSubmission(form, !!coordinatorSlug);
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
+      // Every problem is shown under its own box; move to the first one.
+      document.getElementById(`field-${first}`)?.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (!coordinatorSlug) return;
     setBusy(true);
     try {
       await submitEvent({
@@ -198,7 +228,11 @@ function SubmitEventPage() {
           contact_name: form.contact_name || null,
           title: form.title,
           description: form.description || null,
-          location: form.location || null,
+          location: composeLocation(form) || null,
+          venue_name: form.venue || null,
+          address: form.address || null,
+          city: form.city || null,
+          zip: form.zip || null,
           category: form.category,
           start_time: new Date(`${form.date}T${form.start}`).toISOString(),
           // Optional -- the server defaults to start + 2h and flags the
@@ -237,35 +271,61 @@ function SubmitEventPage() {
     }
   }, [draftReady, sent, form, coordinatorSlug, area]);
 
+  const calendarLabel = coordinatorName ?? "the calendar you choose";
+
   if (sent) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/30 p-6">
         <Card className="w-full max-w-lg text-center">
           <CardContent className="space-y-4 p-10">
             <PartyPopper className="mx-auto h-10 w-10 text-primary" />
-            <h1 className="text-2xl font-bold">Thanks — we got it! 🎉</h1>
+            <h1 className="text-2xl font-bold">Sent to {calendarLabel} for review</h1>
             <p className="text-muted-foreground">
-              A coordinator will review your event and email {form.submitted_by_email} once it's
-              approved.
+              Your event is not on the calendar yet. An admin of {calendarLabel} will review it, and it appears
+              once they approve it. They'll use {form.submitted_by_email} if they have a question.
             </p>
-            <Button asChild>
-              <Link to="/events">Browse the calendar</Link>
-            </Button>
+            {coordinatorSlug ? (
+              <Button asChild>
+                <Link to="/c/$slug" params={{ slug: coordinatorSlug }}>
+                  Back to {calendarLabel}
+                </Link>
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       </div>
     );
   }
 
+  const star = (
+    <span aria-hidden className="text-destructive">
+      {" "}
+      *
+    </span>
+  );
+  const optional = <span className="font-normal text-muted-foreground"> (optional)</span>;
+  const fieldError = (key: SubmissionErrorKey) =>
+    errors[key] ? (
+      <p id={`field-${key}-error`} role="alert" className="text-sm text-destructive">
+        {errors[key]}
+      </p>
+    ) : null;
+  const invalid = (key: SubmissionErrorKey) => ({
+    "aria-invalid": !!errors[key],
+    ...(errors[key] ? { "aria-describedby": `field-${key}-error` } : {}),
+  });
+
   return (
-    <div className="min-h-screen bg-muted/30 py-10">
-      <div className="mx-auto max-w-2xl px-4">
+    <div className="min-h-screen bg-muted/30">
+      {/* A calendar's own form carries that calendar's name, not the platform's. */}
+      {coordinatorName || c ? null : <PlatformHeader intent="attendee" />}
+      <div className="mx-auto max-w-2xl px-4 py-10">
         <div className="mb-6 text-center">
           <CalendarPlus className="mx-auto mb-2 h-10 w-10 text-primary" />
-          <h1 className="text-3xl font-bold tracking-tight">Submit a community event</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            No account needed — tell us the details and we'll review it for the calendar.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight">
+            {coordinatorName ? `Submit an event to ${coordinatorName}` : "Submit an event to a community calendar"}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">No account needed.</p>
         </div>
         <Card>
           <CardContent className="space-y-4 p-6">
@@ -294,16 +354,26 @@ function SubmitEventPage() {
                 organizer for a fresh one.
               </p>
             ) : coordinatorName ? (
-              <p className="rounded-md border bg-muted/40 p-3 text-sm">
-                Submitting to <span className="font-medium">{coordinatorName}</span>'s calendar.
-              </p>
+              <div data-testid="submission-target" className="rounded-md border bg-muted/40 p-3 text-sm">
+                <p>
+                  This sends your event to <span className="font-semibold">{coordinatorName}</span>'s calendar.
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  An admin of {coordinatorName} reviews every submission, so it won't appear right away. This form
+                  does not create a calendar or an account for you.
+                </p>
+              </div>
             ) : (
-              <div className="space-y-1.5">
-                <Label>Which community calendar is this for?</Label>
+              <div className="space-y-1.5" id="field-calendar">
+                <Label>
+                  Which community calendar is this for?
+                  {star}
+                </Label>
                 <Select
                   value={coordinatorSlug ?? ""}
                   onValueChange={(v) => {
                     setCoordinatorSlug(v);
+                    clearError("calendar");
                     // Areas belong to one calendar: clear, then load the new calendar's own.
                     setArea("");
                     setAreas([]);
@@ -313,10 +383,8 @@ function SubmitEventPage() {
                   }}
                   disabled={loadingCoordinators}
                 >
-                  <SelectTrigger>
-                    <SelectValue
-                      placeholder={loadingCoordinators ? "Loading…" : "Choose a community"}
-                    />
+                  <SelectTrigger aria-label="Community calendar" {...invalid("calendar")}>
+                    <SelectValue placeholder={loadingCoordinators ? "Loading…" : "Choose a calendar"} />
                   </SelectTrigger>
                   <SelectContent>
                     {coordinators.map((co) => (
@@ -326,68 +394,146 @@ function SubmitEventPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {fieldError("calendar")}
+                <p className="text-xs text-muted-foreground" data-testid="submission-review-note">
+                  Your event goes to the calendar you choose. Its admin reviews every submission before it appears.
+                  This form does not create a calendar or an account for you.
+                </p>
                 {!loadingCoordinators && coordinators.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    No community calendars are set up yet.
-                  </p>
+                  <p className="text-xs text-muted-foreground">No community calendars are set up yet.</p>
                 )}
               </div>
             )}
+            <p className="text-xs text-muted-foreground">
+              Fields marked <span className="text-destructive">*</span> are required.
+            </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Your name</Label>
+                <Label htmlFor="field-contact_name">Your name{optional}</Label>
                 <Input
+                  id="field-contact_name"
+                  autoComplete="name"
                   value={form.contact_name}
-                  onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
+                  onChange={(e) => setField("contact_name", e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Your email</Label>
+                <Label htmlFor="field-submitted_by_email">
+                  Your email
+                  {star}
+                </Label>
                 <Input
+                  id="field-submitted_by_email"
                   type="email"
-                  required
+                  autoComplete="email"
+                  aria-required="true"
+                  {...invalid("submitted_by_email")}
                   value={form.submitted_by_email}
-                  onChange={(e) => setForm({ ...form, submitted_by_email: e.target.value })}
+                  onChange={(e) => setField("submitted_by_email", e.target.value)}
                 />
+                {fieldError("submitted_by_email")}
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Event title</Label>
-              <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              <Label htmlFor="field-title">
+                Event title
+                {star}
+              </Label>
+              <Input
+                id="field-title"
+                aria-required="true"
+                {...invalid("title")}
+                value={form.title}
+                onChange={(e) => setField("title", e.target.value)}
+              />
+              {fieldError("title")}
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
-              <SubmissionDate value={form.date} onChange={(date) => setForm({ ...form, date })} />
-              <SubmissionTime id="submission-start" label="Start time" value={form.start} onChange={(start) => setForm({ ...form, start })} />
-              <SubmissionTime id="submission-end" label="End time (optional)" value={form.end} onChange={(end) => setForm({ ...form, end })} />
+              <div id="field-date">
+                <SubmissionDate value={form.date} onChange={(date) => setField("date", date)} error={errors.date} />
+              </div>
+              <div id="field-start">
+                <SubmissionTime id="submission-start" label="Start time" required value={form.start} onChange={(start) => setField("start", start)} error={errors.start} />
+              </div>
+              <div id="field-end">
+                <SubmissionTime id="submission-end" label="End time (optional)" value={form.end} onChange={(end) => setField("end", end)} error={errors.end} />
+              </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Location</Label>
-                <Input
-                  value={form.location}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  placeholder="Where's it happening?"
-                />
+            <fieldset className="space-y-4 rounded-md border p-4">
+              <legend className="px-1 text-sm font-medium">Where is it?</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="field-venue">
+                    Venue or place name
+                    {star}
+                  </Label>
+                  <Input
+                    id="field-venue"
+                    aria-required="true"
+                    placeholder="e.g. Citizens Lodge Park"
+                    {...invalid("venue")}
+                    value={form.venue}
+                    onChange={(e) => setField("venue", e.target.value)}
+                  />
+                  {fieldError("venue")}
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="field-address">Street address{optional}</Label>
+                  <Input
+                    id="field-address"
+                    autoComplete="street-address"
+                    value={form.address}
+                    onChange={(e) => setField("address", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="field-city">
+                    City or town
+                    {star}
+                  </Label>
+                  <Input
+                    id="field-city"
+                    autoComplete="address-level2"
+                    aria-required="true"
+                    {...invalid("city")}
+                    value={form.city}
+                    onChange={(e) => setField("city", e.target.value)}
+                  />
+                  {fieldError("city")}
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="field-zip">ZIP code{optional}</Label>
+                  <Input
+                    id="field-zip"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    {...invalid("zip")}
+                    value={form.zip}
+                    onChange={(e) => setField("zip", e.target.value)}
+                  />
+                  {fieldError("zip")}
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Category</Label>
-                <Select
-                  value={form.category}
-                  onValueChange={(v) => setForm({ ...form, category: v as typeof form.category })}
-                >
-                  <SelectTrigger aria-label="Category">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <CategorySelectItems />
-                  </SelectContent>
-                </Select>
-                <CategoryAvailabilityNote />
-              </div>
+            </fieldset>
+            <div className="space-y-1.5" id="field-category">
+              <Label>
+                Category
+                {star}
+              </Label>
+              <Select value={form.category} onValueChange={(v) => setField("category", v)}>
+                <SelectTrigger aria-label="Category" {...invalid("category")}>
+                  <SelectValue placeholder="Choose a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <CategorySelectItems />
+                </SelectContent>
+              </Select>
+              {fieldError("category")}
+              <CategoryAvailabilityNote />
             </div>
             {areas.length > 0 ? (
               <div className="space-y-1.5">
-                <Label htmlFor="submission-area">Area (optional)</Label>
+                <Label htmlFor="submission-area">Area{optional}</Label>
                 <Select value={area || "none"} onValueChange={(v) => setArea(v === "none" ? "" : v)}>
                   <SelectTrigger id="submission-area" aria-label="Area">
                     <SelectValue />
@@ -404,25 +550,30 @@ function SubmitEventPage() {
               </div>
             ) : null}
             <div className="space-y-1.5">
-              <Label>Description</Label>
+              <Label htmlFor="field-description">Description{optional}</Label>
               <Textarea
+                id="field-description"
                 rows={5}
                 value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                onChange={(e) => setField("description", e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="event-image">Event image (optional)</Label>
+              <Label htmlFor="event-image">Event image{optional}</Label>
               {signedIn === false ? (
                 <div data-testid="guest-photo-note" className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm">
                   <p>
-                    You can send this event without a photo — the calendar's coordinator can add one when they review
-                    it. Attaching a photo yourself needs an account.
+                    You can send this event without a photo — the calendar's admin can add one when they review
+                    it. Attaching a photo yourself needs a free account; that keeps spam and unwanted images out of
+                    the photo library.
                   </p>
                   <p>
                     <Link
                       to="/auth"
-                      search={{ next: c ? `/submit-event?c=${encodeURIComponent(c)}` : "/submit-event" }}
+                      search={{
+                        intent: "attendee",
+                        next: c ? `/submit-event?c=${encodeURIComponent(c)}` : "/submit-event",
+                      }}
                       className="font-medium underline underline-offset-2"
                     >
                       Sign in to add a photo
@@ -457,7 +608,7 @@ function SubmitEventPage() {
                     <img src={previewUrl} alt="Preview of the image you attached" className="mt-2 h-28 rounded object-cover" />
                   ) : null}
                   <Label htmlFor="imageAlt" className="mt-2 block">
-                    Describe the image (for screen readers)
+                    Describe the image (for screen readers){optional}
                   </Label>
                   <Input
                     id="imageAlt"
@@ -468,19 +619,21 @@ function SubmitEventPage() {
                 </>
               ) : null}
             </div>
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={submit}
-              disabled={busy || uploading || !coordinatorSlug}
-            >
+            {Object.keys(errors).length > 0 ? (
+              <p role="alert" data-testid="form-errors" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                {Object.keys(errors).length === 1
+                  ? "One box above needs attention before this can be sent."
+                  : `${Object.keys(errors).length} boxes above need attention before this can be sent.`}
+              </p>
+            ) : null}
+            <Button className="w-full" size="lg" onClick={submit} disabled={busy || uploading}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Submit for review
             </Button>
           </CardContent>
         </Card>
       </div>
-      <SiteFooter />
+      <SiteFooter {...(coordinatorSlug && coordinatorName ? { tenant: { slug: coordinatorSlug, name: coordinatorName } } : {})} />
     </div>
   );
 }

@@ -70,7 +70,7 @@ export const sendEventInvitations = createServerFn({ method: "POST" })
     // Set PUBLIC_SITE_URL once a custom domain is attached and this stops
     // mattering.
     const { siteOrigin } = await import("@/lib/site-url");
-    const base = siteOrigin() || "https://eventhub1-eight.vercel.app";
+    const base = siteOrigin() || "https://eventhawk.com";
     const entries = (inserted ?? []).map((inv) => {
       const tpl = invitationTemplate({
         event: {

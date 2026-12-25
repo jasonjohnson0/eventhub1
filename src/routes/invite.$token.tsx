@@ -8,7 +8,7 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/invite/$token")({
   ssr: false,
   component: InvitePage,
-  head: () => ({ meta: [{ title: "Accept invitation — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Accept invitation — EventHawk" }] }),
 });
 
 function InvitePage() {

@@ -374,6 +374,7 @@ export const Route = createFileRoute("/api/embed/$slug")({
         }
 
         const events = await fetchEvents({
+          excludeDemo: true,
           coordinator: coordinator.coordinator_id,
           limit: 400,
         });
@@ -492,7 +493,7 @@ ${customCss}
   </div>
   ${bodyHtml}
   ${view === "feed" ? "" : renderSponsors(sponsors, appUrl)}
-  <p class="ehx-foot"><a href="${esc(canonical)}" target="_blank" rel="noopener">${badge}${esc(coordinator.company_name || coordinator.slug)} calendar</a> &middot; powered by EventHub</p>
+  <p class="ehx-foot"><a href="${esc(canonical)}" target="_blank" rel="noopener">${badge}${esc(coordinator.company_name || coordinator.slug)} calendar</a> &middot; powered by EventHawk</p>
 </div>`;
 
         return new Response(html, {

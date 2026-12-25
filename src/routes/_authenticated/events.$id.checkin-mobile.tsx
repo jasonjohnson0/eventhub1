@@ -9,7 +9,7 @@ import { checkInViaQr, getEventAnalytics } from "@/lib/monetization.functions";
 
 export const Route = createFileRoute("/_authenticated/events/$id/checkin-mobile")({
   component: MobileCheckin,
-  head: () => ({ meta: [{ title: "Mobile Check-in — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Mobile Check-in — EventHawk" }] }),
 });
 
 function MobileCheckin() {

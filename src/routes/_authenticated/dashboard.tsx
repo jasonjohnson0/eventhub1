@@ -17,9 +17,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   },
   component: Dashboard,
   head: () => ({ meta: [
-    { title: "Dashboard — EventHub" },
-    { name: "description", content: "Your EventHub calendar, pending reviews, plan status, and sponsor performance." },
-    { property: "og:title", content: "Dashboard — EventHub" },
+    { title: "Dashboard — EventHawk" },
+    { name: "description", content: "Your EventHawk calendar, pending reviews, plan status, and sponsor performance." },
+    { property: "og:title", content: "Dashboard — EventHawk" },
     { property: "og:description", content: "Manage your community calendar and review current sponsor performance." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

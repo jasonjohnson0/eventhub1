@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Search, Sparkles } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import confetti from "canvas-confetti";
 import { CATEGORIES, categoryLabel } from "@/lib/categories";
-import thumbnail from "@/assets/gumroad-thumbnail.jpg";
 import type { HolidayTheme } from "@/lib/holiday-themes";
 
 type Props = {
@@ -160,19 +158,6 @@ export function PublicHero({ query, onQuery, category, onCategory, theme }: Prop
           Browse the community calendar. Find your next adventure — no account needed.
         </p>
 
-        <Link
-          to="/tour"
-          className="mt-6 inline-flex items-center gap-3 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 py-1.5 pl-1.5 pr-5 text-sm font-bold text-white shadow-lg transition-transform hover:-translate-y-0.5"
-        >
-          <img
-            src={thumbnail}
-            alt="EventHub — no platform fee on your event revenue"
-            width={40}
-            height={40}
-            className="h-10 w-10 rounded-full object-cover ring-2 ring-white/70"
-          />
-          Running your own calendar? We don't take a cut →
-        </Link>
 
         {/* Search */}
         <div className="mx-auto mt-10 max-w-2xl">

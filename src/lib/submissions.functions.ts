@@ -137,6 +137,16 @@ export const submitEvent = createServerFn({ method: "POST" })
         title: data.title,
         description,
         location: data.location ?? null,
+        ...(data.venue_name || data.address || data.city || data.zip
+          ? {
+              location_parts: {
+                venue: data.venue_name ?? null,
+                address: data.address ?? null,
+                city: data.city ?? null,
+                zip: data.zip ?? null,
+              },
+            }
+          : {}),
         category: data.category,
         start_time: data.start_time,
         end_time: endTime,
@@ -157,7 +167,7 @@ export const submitEvent = createServerFn({ method: "POST" })
     void notifyCoordinator(
       coordinator.coordinator_id,
       "submission_received",
-      `New event submission: "${data.title}" from ${data.submitted_by_email}. Review: ${siteOrigin() || "https://eventhub1-eight.vercel.app"}/submissions`,
+      `New event submission: "${data.title}" from ${data.submitted_by_email}. Review: ${siteOrigin() || "https://eventhawk.com"}/submissions`,
     );
 
     return { ok: true };

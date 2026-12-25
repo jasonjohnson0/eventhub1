@@ -42,6 +42,8 @@ export type EventFilters = {
   organizer?: string | null;
   /** Restrict to one coordinator's events. Drives per-coordinator pages and embeds. */
   coordinator?: string | null;
+  /** Leave out demo/test events. Every public listing sets this. */
+  excludeDemo?: boolean;
   limit?: number;
 };
 
@@ -99,6 +101,7 @@ export async function fetchEvents(filters: EventFilters = {}): Promise<CalendarE
   if (filters.to) q = q.lte("start_time", filters.to);
   if (filters.category) q = q.eq("category", filters.category as never);
   if (filters.coordinator) q = q.eq("coordinator_id", filters.coordinator);
+  if (filters.excludeDemo) q = q.eq("is_demo", false);
   if (filters.location) q = q.ilike("location", `%${filters.location.replace(/[%,]/g, "")}%`);
 
   type Row = {

@@ -36,7 +36,7 @@ function shell(title: string, body: string) {
   <h1 style="font-size:20px;margin:0 0 12px">${title}</h1>
   ${body}
   <hr style="margin:24px 0;border:none;border-top:1px solid #eee"/>
-  <p style="font-size:12px;color:#888">Sent by EventHub</p>
+  <p style="font-size:12px;color:#888">Sent by EventHawk</p>
   </body></html>`;
 }
 
@@ -151,7 +151,7 @@ export function thankYouTemplate(opts: { event: EventLite }) {
   const html = shell(
     "Thanks for coming!",
     `<p>We appreciate you joining <strong>${escape(opts.event.title)}</strong>.</p>
-     <p>Watch for future events on EventHub.</p>`,
+     <p>Watch for future events on EventHawk.</p>`,
   );
   return { subject, html, text: subject };
 }

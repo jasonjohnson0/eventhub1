@@ -12,9 +12,9 @@ const MapCanvas = lazy(() => import("@/components/map-canvas"));
 export const Route = createFileRoute("/_authenticated/map")({
   component: MapPage,
   head: () => ({ meta: [
-    { title: "Map — EventHub" },
+    { title: "Map — EventHawk" },
     { name: "description", content: "Browse mapped events and check your calendar's missing map locations." },
-    { property: "og:title", content: "Map — EventHub" },
+    { property: "og:title", content: "Map — EventHawk" },
     { property: "og:description", content: "Review map coverage for your community calendar." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

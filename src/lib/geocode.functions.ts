@@ -23,7 +23,7 @@ export async function geocodeAddressServer(q: string): Promise<GeocodeHit | null
   const res = await fetch(`${base}?${params}`, {
     headers: {
       Accept: "application/json",
-      "User-Agent": "DothanToday/1.0 (https://www.dothantoday.com)",
+      "User-Agent": "EventHawk/1.0 (https://www.dothantoday.com)",
       Referer: "https://www.dothantoday.com",
     },
     signal: AbortSignal.timeout(8000),

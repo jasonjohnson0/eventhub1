@@ -5,12 +5,12 @@ export const Route = createFileRoute("/_authenticated/coordinator/settings/embed
   component: EmbedPage,
   head: () => ({
     meta: [
-      { title: "Embed your calendar — EventHub" },
+      { title: "Embed your calendar — EventHawk" },
       {
         name: "description",
         content: "Get ready-to-paste WordPress and website embed code for your public calendar.",
       },
-      { property: "og:title", content: "Embed your calendar — EventHub" },
+      { property: "og:title", content: "Embed your calendar — EventHawk" },
       {
         property: "og:description",
         content: "WordPress shortcode, iframe snippet, and a live preview for your calendar.",
@@ -28,7 +28,7 @@ function EmbedPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Embed your calendar</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Copy-paste code for your own website, styled to match your calendar on EventHub.
+            Copy-paste code for your own website, styled to match your calendar on EventHawk.
           </p>
         </div>
         <EmbedCodeManager />

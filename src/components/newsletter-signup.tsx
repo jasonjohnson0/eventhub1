@@ -106,7 +106,7 @@ export function NewsletterSignup({
                 onChange={(e) => setAgreed(e.target.checked)}
                 className="mt-0.5"
               />
-              <span>I agree to receive event emails from EventHub. I can unsubscribe at any time.</span>
+              <span>I agree to receive event emails from EventHawk. I can unsubscribe at any time.</span>
             </label>
             {error && (
               <p role="alert" className="text-xs font-medium text-red-700">

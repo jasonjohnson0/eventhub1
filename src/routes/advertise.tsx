@@ -8,12 +8,12 @@ import { formatCents, type PricingRow } from "@/lib/sponsor-pricing";
 export const Route = createFileRoute("/advertise")({
   head: () => ({
     meta: [
-      { title: "Advertise on local event calendars — Dothan Today" },
+      { title: "Advertise on local event calendars — EventHawk" },
       {
         name: "description",
         content: "Sponsor an event, community calendars, a local area by ZIP code, or the whole network.",
       },
-      { property: "og:title", content: "Advertise on local event calendars — Dothan Today" },
+      { property: "og:title", content: "Advertise on local event calendars — EventHawk" },
       {
         property: "og:description",
         content: "Sponsor an event, community calendars, a local area by ZIP code, or the whole network.",

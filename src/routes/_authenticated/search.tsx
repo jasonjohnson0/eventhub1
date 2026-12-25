@@ -33,7 +33,7 @@ function parseSearch(input: Record<string, unknown>): SearchParams {
 export const Route = createFileRoute("/_authenticated/search")({
   component: SearchPage,
   validateSearch: parseSearch,
-  head: () => ({ meta: [{ title: "Search — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Search — EventHawk" }] }),
 });
 
 type Row = Awaited<ReturnType<typeof searchEvents>>[number];

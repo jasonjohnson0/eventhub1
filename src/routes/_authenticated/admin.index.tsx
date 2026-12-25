@@ -29,7 +29,7 @@ function OverviewPage() {
       {needsSetup && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
           <div>
-            <p className="font-medium">Finish setting up EventHub</p>
+            <p className="font-medium">Finish setting up EventHawk</p>
             <p className="text-sm text-muted-foreground">
               Connect Stripe and pick an email provider to enable payments and notifications.
             </p>

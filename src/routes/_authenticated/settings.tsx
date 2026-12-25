@@ -48,7 +48,7 @@ import { AlertTriangle, Globe } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,
-  head: () => ({ meta: [{ title: "Settings — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Settings — EventHawk" }] }),
 });
 
 type StaffRow = {

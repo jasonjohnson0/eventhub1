@@ -572,7 +572,7 @@ export const getCoordinatorAnalytics = createServerFn({ method: "GET" })
 /* ============================ EVENT-CANCEL REFUNDS ========================= */
 
 /** Called from deleteMyEvent and adminRemoveEvent when an event with sold
- *  tickets gets cancelled/removed -- EventHub shouldn't hold money for an
+ *  tickets gets cancelled/removed -- EventHawk shouldn't hold money for an
  *  event that isn't happening. Paid confirmed purchases get a real Stripe
  *  refund + an email; free confirmed "purchases" just cancel, no Stripe
  *  call needed since no money moved. Never throws -- a refund failure

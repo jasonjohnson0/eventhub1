@@ -1,4 +1,7 @@
-import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, notFound, useNavigate, useRouterState } from "@tanstack/react-router";
+import { getHostCoordinatorSlug, getPublicCoordinator, listCalendarDirectory, type CalendarDirectoryEntry, type PublicCoordinator } from "@/lib/coordinator.functions";
+import { PlatformHeader } from "@/components/platform-header";
+import { BRAND, pageTitle } from "@/lib/brand";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
@@ -47,44 +50,120 @@ const searchSchema = z.object({
   lat: fallback(z.number(), 0).optional(),
   lng: fallback(z.number(), 0).optional(),
   radius: fallback(z.number(), 25).optional(),
+  /** Which calendar to show. Events are only ever listed for one calendar. */
+  c: fallback(z.string(), "").optional(),
 });
 
-const eventsQuery = {
-  queryKey: ["public-events", 400] as const,
-  queryFn: () => fetchEvents({ limit: 400 }),
+const eventsQuery = (coordinatorId: string) => ({
+  queryKey: ["public-events", coordinatorId, 400] as const,
+  queryFn: () => fetchEvents({ coordinator: coordinatorId, excludeDemo: true, limit: 400 }),
   staleTime: 60_000,
-};
+});
+
+type EventsLoaderData = { calendar: PublicCoordinator | null; directory: CalendarDirectoryEntry[] };
 
 export const Route = createFileRoute("/events")({
   validateSearch: zodValidator(searchSchema),
   // Load events in the route loader so the first paint already has them --
   // the page previously fetched in a post-mount effect, which is what made
   // visitors stare at a blank/skeleton page for seconds after navigation.
-  loader: ({ context }) => context.queryClient.ensureQueryData(eventsQuery),
+  loaderDeps: ({ search }) => ({ c: search.c ?? "" }),
+  // Live events are only ever listed for one calendar: the one this host
+  // belongs to, or the one named in ?c=. With neither, visitors get a list
+  // of calendars to choose from -- never a cross-calendar feed.
+  loader: async ({ context, deps, location }): Promise<EventsLoaderData> => {
+    if (location.pathname !== "/events") return { calendar: null, directory: [] };
+    const hostSlug = await getHostCoordinatorSlug().catch(() => null);
+    const slug = hostSlug ?? (/^[a-z0-9-]{1,40}$/.test(deps.c) ? deps.c : null);
+    if (!slug) return { calendar: null, directory: await listCalendarDirectory() };
+    const calendar = await getPublicCoordinator({ data: { slug } });
+    if (!calendar) throw notFound();
+    await context.queryClient.ensureQueryData(eventsQuery(calendar.coordinator_id));
+    return { calendar, directory: [] };
+  },
+  notFoundComponent: () => (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="text-2xl font-black text-slate-900">No calendar here</h1>
+      <Link to="/events" className="font-semibold text-fuchsia-700 underline">Find a calendar</Link>
+    </div>
+  ),
+  errorComponent: () => (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="text-2xl font-black text-slate-900">This page didn't load</h1>
+      <Link to="/" className="font-semibold text-fuchsia-700 underline">Go to the home page</Link>
+    </div>
+  ),
   // No cache-control at all before this -- every request re-rendered the
   // SSR shell from scratch. Short enough that a newly-approved event still
   // shows up well within the window.
   headers: () => ({
     "cache-control": "public, max-age=60, s-maxage=300, stale-while-revalidate=86400",
   }),
-  head: () => ({
-    meta: [
-      { title: "Discover Events — EventHub" },
-      { name: "description", content: "Browse the community event calendar — concerts, workshops, meetups, fundraisers and more. No account needed to explore." },
-      { property: "og:title", content: "Discover Events — EventHub" },
-      { property: "og:description", content: "Find your next adventure. A fun, live calendar of events happening near you." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const name = loaderData?.calendar ? loaderData.calendar.company_name || loaderData.calendar.slug : null;
+    const title = name ? `${name} — Events` : pageTitle("Find a community calendar");
+    const description = name
+      ? `Upcoming events from ${name}. No account needed to browse.`
+      : `Community calendars running on ${BRAND}. Pick yours to see what's on.`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+      ],
+    };
+  },
   component: EventsRouteComponent,
 });
 
 function EventsRouteComponent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { calendar, directory } = Route.useLoaderData();
   if (pathname !== "/events") return <Outlet />;
+  if (!calendar) return <CalendarDirectory calendars={directory} />;
+  return <EventsPage calendar={calendar} />;
+}
 
-  return <EventsPage />;
+/** The platform's /events: a list of calendars, never events. */
+function CalendarDirectory({ calendars }: { calendars: CalendarDirectoryEntry[] }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-white">
+      <PlatformHeader intent="attendee" />
+      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-14">
+        <h1 className="text-3xl font-black text-slate-900">Find a community calendar</h1>
+        <p className="mt-2 text-slate-600">
+          Each community runs its own calendar. Choose one to see its events.
+        </p>
+        {calendars.length === 0 ? (
+          <p className="mt-8 rounded-2xl border border-dashed border-slate-200 p-8 text-center text-slate-600">
+            No public calendars yet.
+          </p>
+        ) : (
+          <ul className="mt-8 divide-y divide-slate-200 rounded-2xl border border-slate-200">
+            {calendars.map((c) => (
+              <li key={c.slug}>
+                <Link
+                  to="/$slug"
+                  params={{ slug: c.slug }}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-4 hover:bg-slate-50"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold text-slate-900">{c.company_name || c.slug}</span>
+                    <span className="block truncate text-sm text-slate-500">{c.custom_domain ?? `/${c.slug}`}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+      <SiteFooter />
+    </div>
+  );
 }
 
 const VIEWS = ["grid", "month", "week", "day", "list", "photo", "summary", "timeline", "map", "agenda"] as const;
@@ -102,11 +181,12 @@ const VIEW_LABELS: Record<ViewKey, string> = {
   agenda: "My agenda",
 };
 
-function EventsPage() {
+function EventsPage({ calendar }: { calendar: PublicCoordinator }) {
+  const calendarName = calendar.company_name || calendar.slug;
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/events" });
   const [signedIn, setSignedIn] = useState(false);
-  const { data: events } = useSuspenseQuery(eventsQuery);
+  const { data: events } = useSuspenseQuery(eventsQuery(calendar.coordinator_id));
   const [cursor, setCursor] = useState<Date>(() => new Date());
   const [mapReady, setMapReady] = useState(false);
   useEffect(() => setMapReady(true), []);
@@ -306,22 +386,20 @@ function EventsPage() {
       {/* Top bar */}
       <header className="absolute left-0 right-0 top-0 z-10 flex items-center justify-between px-6 py-5">
         <Link
-          to="/events"
-          className={`flex items-center gap-2 text-lg font-black ${darkHero ? "text-white" : "text-slate-900"}`}
+          to="/c/$slug"
+          params={{ slug: calendar.slug }}
+          className={`flex min-w-0 items-center gap-2 text-lg font-black ${darkHero ? "text-white" : "text-slate-900"}`}
         >
-          <PartyPopper className={`h-6 w-6 ${theme?.accentText ?? "text-fuchsia-500"}`} />
-          EventHub
+          <PartyPopper className={`h-6 w-6 shrink-0 ${theme?.accentText ?? "text-fuchsia-500"}`} />
+          <span className="truncate">{calendarName}</span>
         </Link>
         <div className="flex items-center gap-2">
           {/* "Tour" and the full "Submit an event" label don't fit next to
               the logo at 390px (measured: pushed the header to 441px) --
               Tour drops off first since it's the least essential of the
               three, and "Submit an event" shortens to "Submit". */}
-          <Button asChild size="sm" variant="ghost" className={`hidden rounded-full sm:inline-flex ${ghostOnHero}`}>
-            <Link to="/tour">Tour</Link>
-          </Button>
           <Button asChild size="sm" variant="ghost" className={`rounded-full ${ghostOnHero}`}>
-            <Link to="/submit-event">
+            <Link to="/submit-event" search={{ c: calendar.slug }}>
               <span className="sm:hidden">Submit</span>
               <span className="hidden sm:inline">Submit an event</span>
             </Link>
@@ -332,7 +410,7 @@ function EventsPage() {
             </Button>
           ) : (
             <Button asChild size="sm" variant="outline" className="rounded-full bg-white/80 backdrop-blur">
-              <Link to="/auth">Sign in</Link>
+              <Link to="/auth" search={{ intent: "attendee" }}>Sign in</Link>
             </Button>
           )}
         </div>
@@ -370,7 +448,7 @@ function EventsPage() {
             Events without a map location are included too, with their location text.
             <div className="mt-3">
               <Button asChild variant="outline" size="sm">
-                <Link to="/submit-event">No events near you yet? Add one</Link>
+                <Link to="/submit-event" search={{ c: calendar.slug }}>No events near you yet? Submit one</Link>
               </Button>
             </div>
           </div>
@@ -487,19 +565,19 @@ function EventsPage() {
                   onClick={() =>
                     // Clears EVERYTHING -- search text, category, range and
                     // the location filter -- not just the text filters.
-                    navigate({ to: "/events", search: { view }, replace: true })
+                    navigate({ to: "/events", search: { view, ...(search.c ? { c: search.c } : {}) }, replace: true })
                   }
                 >
                   Clear filters
                 </Button>
               )}
               <Button asChild className="rounded-full">
-                <Link to="/events" search={{ view }}>
+                <Link to="/events" search={{ view, ...(search.c ? { c: search.c } : {}) }}>
                   Show all upcoming events
                 </Link>
               </Button>
               <Button asChild variant="outline" className="rounded-full">
-                <Link to="/submit-event">List your event — it's free</Link>
+                <Link to="/submit-event" search={{ c: calendar.slug }}>Submit an event to {calendarName}</Link>
               </Button>
             </div>
             {suggestedEvents.length > 0 && (
@@ -598,13 +676,13 @@ function EventsPage() {
               Create a free account to RSVP and get updates from coordinators.
             </p>
             <Button asChild size="lg" className="mt-6 rounded-full bg-white text-fuchsia-600 hover:bg-white/90">
-              <Link to="/auth">Sign in to RSVP</Link>
+              <Link to="/auth" search={{ intent: "attendee" }}>Sign in to RSVP</Link>
             </Button>
           </div>
         )}
       </main>
 
-      <SiteFooter />
+      <SiteFooter tenant={{ slug: calendar.slug, name: calendarName }} />
     </div>
   );
 }

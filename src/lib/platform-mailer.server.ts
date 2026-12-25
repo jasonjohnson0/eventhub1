@@ -25,7 +25,7 @@ export async function loadEmailCredentials(): Promise<EmailCredentials | null> {
   return {
     provider: data.email_provider,
     apiKey,
-    fromName: data.email_from_name ?? "EventHub",
+    fromName: data.email_from_name ?? "EventHawk",
     fromAddress: data.email_from_address ?? "",
     extra: data.email_extra ?? null,
   };

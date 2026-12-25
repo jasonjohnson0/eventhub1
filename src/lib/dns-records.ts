@@ -11,7 +11,7 @@ export const NAMESERVERS = ["ns1.lovable.app", "ns2.lovable.app"];
 export function dnsRecordsFor(domain: string): DnsRecord[] {
   const root = domain || "yourdomain.com";
   return [
-    { type: "A", host: "@", value: "185.158.133.1", ttl: "3600", note: `Points ${root} at EventHub` },
+    { type: "A", host: "@", value: "185.158.133.1", ttl: "3600", note: `Points ${root} at EventHawk` },
     { type: "A", host: "www", value: "185.158.133.1", ttl: "3600", note: "www subdomain" },
     { type: "TXT", host: "_lovable", value: "lovable_verify=<token shown at connect time>", ttl: "3600", note: "Ownership verification" },
     { type: "CNAME", host: "events", value: "sparkle-calendar-co.lovable.app", ttl: "3600", note: "Optional events.* subdomain" },

@@ -11,7 +11,7 @@ import { CheckCircle2, Circle, ArrowLeft } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/events/$id/checkin")({
   component: CheckinPage,
-  head: () => ({ meta: [{ title: "Check-in — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Check-in — EventHawk" }] }),
 });
 
 type Attendee = {

@@ -19,7 +19,7 @@ import { formatCents, isZip, parseZipList, type SponsorScope } from "@/lib/spons
 export const Route = createFileRoute("/_authenticated/sponsorships/new")({
   head: () => ({
     meta: [
-      { title: "Become a sponsor — Dothan Today" },
+      { title: "Become a sponsor — EventHawk" },
       { name: "description", content: "Sponsor an event, calendars, a local area or the whole network." },
     ],
   }),

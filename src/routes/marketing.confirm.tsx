@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export const Route = createFileRoute("/marketing/confirm")({
   validateSearch: z.object({ token: z.string().min(10) }),
   component: ConfirmPage,
-  head: () => ({ meta: [{ title: "Confirm your subscription — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Confirm your subscription — EventHawk" }] }),
 });
 
 function ConfirmPage() {
@@ -36,7 +36,7 @@ function ConfirmPage() {
         <CardContent className="text-sm">
           {state.status === "ok" && (
             <p>
-              Thanks for confirming. <strong>{state.email}</strong> will now receive EventHub
+              Thanks for confirming. <strong>{state.email}</strong> will now receive EventHawk
               updates.
             </p>
           )}

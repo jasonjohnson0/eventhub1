@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export const Route = createFileRoute("/marketing/unsubscribe")({
   validateSearch: z.object({ email: z.string().email(), token: z.string().min(10) }),
   component: UnsubscribePage,
-  head: () => ({ meta: [{ title: "Unsubscribe — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Unsubscribe — EventHawk" }] }),
 });
 
 function UnsubscribePage() {
@@ -36,7 +36,7 @@ function UnsubscribePage() {
         <CardContent className="text-sm">
           {state.status === "ok" && (
             <p>
-              <strong>{email}</strong> will no longer receive EventHub marketing emails.
+              <strong>{email}</strong> will no longer receive EventHawk marketing emails.
             </p>
           )}
           {state.status === "err" && <p className="text-red-600">{state.message}</p>}

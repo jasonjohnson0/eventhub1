@@ -5,10 +5,11 @@ import { CampaignAds } from "@/components/campaign-ads";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
-import { CalendarDays, ChevronLeft, ChevronRight, Compass, PartyPopper, Star } from "lucide-react";
-import { getPublicCoordinator } from "@/lib/coordinator.functions";
+import { CalendarDays, ChevronLeft, ChevronRight, PartyPopper, Star } from "lucide-react";
+import { getCalendarAddress, getPublicCoordinator } from "@/lib/coordinator.functions";
+import { categoryLabel } from "@/lib/categories";
 import { SiteFooter } from "@/components/site-footer";
-import { fetchEvents, fetchNearbyEvents, addDays, startOfWeek, type NearbyEvent } from "@/queries/events";
+import { fetchEvents, addDays, startOfWeek } from "@/queries/events";
 import { MonthView } from "@/components/CalendarViews/MonthView";
 import { DayView } from "@/components/CalendarViews/DayView";
 import { ListView } from "@/components/CalendarViews/ListView";
@@ -57,7 +58,18 @@ const searchSchema = z.object({
   on: fallback(z.string(), "").optional(),
   /** One of the coordinator's own areas/neighborhoods. */
   area: fallback(z.string(), "").optional(),
+  /** One event category; only categories this calendar uses are offered. */
+  category: fallback(z.string(), "").optional(),
+  /** Date filter: today, week or month. Anything else means any date. */
+  when: fallback(z.string(), "").optional(),
 });
+
+const WHEN_OPTIONS = [
+  ["", "Any date"],
+  ["today", "Today"],
+  ["week", "Next 7 days"],
+  ["month", "Next 30 days"],
+] as const;
 
 type CalendarSearch = z.infer<typeof searchSchema>;
 
@@ -73,6 +85,8 @@ function tidy(next: CalendarSearch): CalendarSearch {
   if (next.q) out.q = next.q;
   if (next.on && ANCHOR_RE.test(next.on)) out.on = next.on;
   if (next.area) out.area = next.area;
+  if (next.category) out.category = next.category;
+  if (next.when && WHEN_OPTIONS.some(([v]) => v === next.when)) out.when = next.when;
   return out;
 }
 
@@ -93,30 +107,19 @@ export const Route = createFileRoute("/c/$slug")({
     if (!coordinator) throw notFound();
     const events = await fetchEvents({
       coordinator: coordinator.coordinator_id,
+      excludeDemo: true,
       limit: 400,
     });
 
-    // Cross-promotion, opt-in per coordinator (default on): anchor on the
-    // average location of this coordinator's own upcoming events, and look
-    // for other organizers' events nearby. No anchor, no section -- there's
-    // nothing honest to search from.
-    let nearby: NearbyEvent[] = [];
-    if (coordinator.show_nearby_events) {
-      const withLoc = events.filter(
-        (e): e is typeof e & { latitude: number; longitude: number } =>
-          e.latitude != null && e.longitude != null,
-      );
-      if (withLoc.length > 0) {
-        const lat = withLoc.reduce((s, e) => s + e.latitude, 0) / withLoc.length;
-        const lng = withLoc.reduce((s, e) => s + e.longitude, 0) / withLoc.length;
-        nearby = await fetchNearbyEvents({
-          lat,
-          lng,
-          excludeCoordinator: coordinator.coordinator_id,
-        }).catch(() => []);
-      }
-    }
-    return { coordinator, events, nearby };
+    // Only this calendar's own events are ever shown here: no other
+    // calendar's events are mixed in, even when this one is empty.
+    const address = await getCalendarAddress({ data: { slug: coordinator.slug } }).catch(() => null);
+    return {
+      coordinator,
+      events,
+      origin: address?.origin ?? "",
+      isDemo: address?.is_demo ?? false,
+    };
   },
   head: ({ loaderData }) => {
     const c = loaderData?.coordinator;
@@ -131,6 +134,8 @@ export const Route = createFileRoute("/c/$slug")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
+        // Demo and test calendars stay out of search results.
+        ...(loaderData?.isDemo ? [{ name: "robots", content: "noindex, nofollow" }] : []),
         ...(c?.logo_url ? [{ property: "og:image", content: c.logo_url }] : []),
         ...(c?.logo_url ? [{ name: "twitter:image", content: c.logo_url }] : []),
       ],
@@ -140,7 +145,13 @@ export const Route = createFileRoute("/c/$slug")({
         // this, ?view=photo and ?on=2027-03-01 compete with /c/slug for the
         // same search results and each gets a fraction of the ranking.
         ...(c?.slug
-          ? [{ rel: "canonical", href: siteUrl(`/c/${encodeURIComponent(c.slug)}`) }]
+          ? [{
+              rel: "canonical",
+              // On the calendar's own domain when it has one.
+              href: loaderData?.origin
+                ? `${loaderData.origin}/c/${encodeURIComponent(c.slug)}`
+                : siteUrl(`/c/${encodeURIComponent(c.slug)}`),
+            }]
           : []),
         ...(c?.favicon_url ? [{ rel: "icon", href: c.favicon_url }] : []),
       ],
@@ -153,8 +164,8 @@ export const Route = createFileRoute("/c/$slug")({
       <p className="max-w-md text-slate-500">
         This calendar either does not exist or has not finished being set up.
       </p>
-      <Link to="/events" className="mt-2 font-semibold text-fuchsia-600 hover:underline">
-        Browse all events
+      <Link to="/events" className="mt-2 font-semibold text-fuchsia-700 hover:underline">
+        Find a calendar
       </Link>
     </div>
   ),
@@ -174,7 +185,7 @@ function toAnchor(d: Date): string {
 }
 
 function CoordinatorCalendar() {
-  const { coordinator, events, nearby } = Route.useLoaderData();
+  const { coordinator, events } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
@@ -188,6 +199,14 @@ function CoordinatorCalendar() {
   // or mistyped ?area= shows the whole calendar instead of an empty one.
   const area = coordinator.sub_areas.includes(search.area ?? "") ? (search.area ?? "") : "";
   const cursor = useMemo(() => parseAnchor(search.on ?? ""), [search.on]);
+  // Only categories this calendar actually has events in.
+  const categories = useMemo(
+    () => [...new Set(events.map((e) => e.category).filter((c): c is NonNullable<typeof c> => !!c))].sort(),
+    [events],
+  );
+  const category = categories.includes(search.category as never) ? (search.category ?? "") : "";
+  const when = WHEN_OPTIONS.some(([v]) => v === search.when) ? (search.when ?? "") : "";
+  const hasFilters = !!(search.q || area || category || when);
 
   /** `replace` for typing, which would otherwise stack a history entry per
    *  keystroke; a real push for anything a visitor would expect Back to undo. */
@@ -208,12 +227,20 @@ function CoordinatorCalendar() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const inArea = area ? events.filter((e) => e.sub_area === area) : events;
-    if (!q) return inArea;
-    return inArea.filter((e) =>
+    let list = area ? events.filter((e) => e.sub_area === area) : events;
+    if (category) list = list.filter((e) => e.category === category);
+    if (when) {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const days = when === "today" ? 1 : when === "week" ? 7 : 30;
+      const end = startOfToday + days * 86_400_000;
+      list = list.filter((e) => new Date(e.end_time).getTime() >= now.getTime() && new Date(e.start_time).getTime() < end);
+    }
+    if (!q) return list;
+    return list.filter((e) =>
       `${e.title} ${e.description ?? ""} ${e.location ?? ""}`.toLowerCase().includes(q),
     );
-  }, [events, query, area]);
+  }, [events, query, area, category, when]);
 
   /** The coordinator's own highlights -- not sponsor placements -- that have
    *  not ended yet, soonest first. */
@@ -361,15 +388,44 @@ function CoordinatorCalendar() {
             ))}
           </div>
 
-          {!immersive && (
-            <input
-              value={query}
-              onChange={(e) => setSearch({ q: e.target.value }, true)}
-              placeholder="Search these events"
-              aria-label="Search events"
-              className="w-full max-w-xs rounded-full border border-slate-200 px-4 py-2 text-sm outline-none focus:border-slate-400 sm:w-auto"
-            />
-          )}
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {categories.length > 1 && (
+              <select
+                value={category}
+                onChange={(e) => setSearch({ category: e.target.value })}
+                aria-label="Filter by category"
+                className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-slate-400"
+              >
+                <option value="">All categories</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {categoryLabel(c)}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              value={when}
+              onChange={(e) => setSearch({ when: e.target.value })}
+              aria-label="Filter by date"
+              className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-slate-400"
+            >
+              {WHEN_OPTIONS.map(([v, label]) => (
+                <option key={v || "any"} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {!immersive && (
+              <input
+                value={query}
+                onChange={(e) => setSearch({ q: e.target.value }, true)}
+                placeholder="Search these events"
+                aria-label="Search events"
+                className="min-w-0 flex-1 rounded-full border border-slate-200 px-4 py-2 text-sm outline-hidden focus:border-slate-400 sm:w-auto sm:max-w-xs"
+              />
+            )}
+          </div>
         </div>
 
         {/* The immersive layout carries this filter in its bar instead. */}
@@ -466,8 +522,34 @@ function CoordinatorCalendar() {
             filters={{ coordinator: coordinator.coordinator_id }}
           />
         ) : filtered.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-slate-200 p-12 text-center text-slate-500">
-            No events on this calendar yet.
+          <div data-testid="calendar-empty" className="rounded-3xl border border-dashed border-slate-200 p-12 text-center">
+            <p className="text-lg font-bold text-slate-900">
+              {hasFilters ? "No events match these filters" : "No upcoming events yet"}
+            </p>
+            <p className="mt-1 text-sm text-slate-600">
+              {hasFilters
+                ? `Try a different search, or see everything on ${name}.`
+                : `Know of something happening? Send it to ${name} for review.`}
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              {hasFilters && (
+                <Link
+                  to="/c/$slug"
+                  params={{ slug: coordinator.slug }}
+                  search={tidy({ view: search.view })}
+                  className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Clear filters
+                </Link>
+              )}
+              <Link
+                to="/submit-event"
+                search={{ c: coordinator.slug }}
+                className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Submit an event
+              </Link>
+            </div>
           </div>
         ) : view === "month" ? (
           <MonthView cursor={cursor} events={filtered} />
@@ -485,38 +567,6 @@ function CoordinatorCalendar() {
           <SummaryView events={filtered} />
         )}
 
-        {nearby.length > 0 && (
-          <div className="mt-12 border-t border-slate-200 pt-8">
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
-              <Compass className="h-5 w-5 text-slate-400" /> Also happening nearby
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {nearby.map((e) => (
-                <Link
-                  key={e.id}
-                  to="/events/$id"
-                  params={{ id: e.id }}
-                  className="rounded-xl border border-slate-200 p-4 transition hover:border-slate-300 hover:shadow-sm"
-                >
-                  <p className="truncate text-sm font-semibold text-slate-900">{e.title}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {new Date(e.start_time).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                    })}
-                    {e.location ? ` · ${e.location}` : ""}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {(e.distance_meters / 1609.34).toFixed(1)} miles away
-                  </p>
-                </Link>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-slate-400">
-              From other organizers' calendars on EventHub, not {name}'s own events.
-            </p>
-          </div>
-        )}
         {view !== "feed" ? <CampaignAds coordinatorId={coordinator.coordinator_id} /> : null}
         {coordinator.show_newsletter_signup && (
           <div className="mt-12">
@@ -525,7 +575,7 @@ function CoordinatorCalendar() {
         )}
       </main>
 
-      <SiteFooter />
+      <SiteFooter tenant={{ slug: coordinator.slug, name }} />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { isPlatformHost, normalizeHost } from "@/lib/custom-domain";
+import { normalizeHost } from "@/lib/custom-domain";
+import { calendarOrigin, classifyHost, slugPathRedirect } from "@/lib/site-host";
 
 export type PageLayout = "classic" | "immersive";
 
@@ -147,27 +148,104 @@ export const getSiteCoordinator = createServerFn({ method: "GET" }).handler(
   },
 );
 
+async function requestHost(): Promise<string | null> {
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  return normalizeHost(getRequestHeader("x-forwarded-host") ?? getRequestHeader("host"));
+}
+
+export type CalendarAddress = {
+  coordinator_id: string;
+  slug: string;
+  name: string;
+  custom_domain: string | null;
+  is_demo: boolean;
+  /** Origin for canonical links: the calendar's own domain when it has one. */
+  origin: string;
+  /** Set when a platform path should send the visitor to the calendar's own domain. */
+  redirect: string | null;
+};
+
+async function lookupAddress(
+  args: { slug?: string; coordinatorId?: string },
+  host: string | null,
+): Promise<CalendarAddress | null> {
+  // biome-ignore lint/suspicious/noExplicitAny: RPC not in generated types yet
+  const { data, error } = await (supabase as any).rpc("get_calendar_public_meta", {
+    p_slug: args.slug ?? null,
+    p_coordinator_id: args.coordinatorId ?? null,
+  });
+  if (error) {
+    console.error("lookupAddress error", error);
+    return null;
+  }
+  const row = ((data as Record<string, unknown>[] | null) ?? [])[0];
+  if (!row || typeof row["slug"] !== "string") return null;
+  const customDomain = typeof row["custom_domain"] === "string" && row["custom_domain"] ? (row["custom_domain"] as string) : null;
+  return {
+    coordinator_id: String(row["coordinator_id"]),
+    slug: row["slug"] as string,
+    name: (row["company_name"] as string | null) || (row["slug"] as string),
+    custom_domain: customDomain,
+    is_demo: row["is_demo"] === true,
+    origin: calendarOrigin({ customDomain, host, platformOrigin: (process.env.PUBLIC_SITE_URL ?? "").replace(/\/+$/, "") }),
+    redirect: slugPathRedirect({ customDomain, host }),
+  };
+}
+
+const addressSchema = z
+  .object({ slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{1,40}$/).optional(), coordinatorId: z.string().uuid().optional() })
+  .refine((d) => !!d.slug || !!d.coordinatorId);
+
+/** A calendar's public address: its slug, own domain and demo flag. */
+export const getCalendarAddress = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => addressSchema.parse(d))
+  .handler(async ({ data }): Promise<CalendarAddress | null> => {
+    const args: { slug?: string; coordinatorId?: string } = {};
+    if (data.slug) args.slug = data.slug;
+    if (data.coordinatorId) args.coordinatorId = data.coordinatorId;
+    return lookupAddress(args, await requestHost());
+  });
+
+export type CalendarDirectoryEntry = {
+  coordinator_id: string;
+  slug: string;
+  company_name: string | null;
+  logo_url: string | null;
+  custom_domain: string | null;
+};
+
+/** Every live, non-demo calendar with its public address. */
+export const listCalendarDirectory = createServerFn({ method: "GET" }).handler(
+  async (): Promise<CalendarDirectoryEntry[]> => {
+    // biome-ignore lint/suspicious/noExplicitAny: RPC not in generated types yet
+    const { data, error } = await (supabase as any).rpc("get_public_calendar_directory");
+    if (error) {
+      console.error("listCalendarDirectory error", error);
+      return [];
+    }
+    return (data as CalendarDirectoryEntry[] | null) ?? [];
+  },
+);
+
+async function hostSlug(host: string | null): Promise<string | null> {
+  const kind = classifyHost(host);
+  if (kind.kind === "platform") return null;
+  if (kind.kind === "subdomain") return (await lookupAddress({ slug: kind.slug }, host))?.slug ?? null;
+  // biome-ignore lint/suspicious/noExplicitAny: RPC not in generated types yet
+  const { data, error } = await (supabase as any).rpc("get_coordinator_slug_by_domain", { p_host: kind.host });
+  if (error) {
+    console.error("hostSlug error", error);
+    return null;
+  }
+  const slug = typeof data === "string" ? data : null;
+  return slug && slugSchema.safeParse({ slug }).success ? slug : null;
+}
+
 /**
- * The calendar this request's host name belongs to, when a coordinator has
- * bound their own domain (coordinator_profiles.custom_domain) and that domain
- * is connected to this deployment. Returns only the slug -- the home page
- * uses it to send visitors to that calendar instead of the cross-calendar
- * feed. Platform hosts never resolve, whatever a profile claims.
+ * The calendar this request's host name belongs to: a calendar's own domain
+ * (coordinator_profiles.custom_domain) or a platform subdomain. Platform and
+ * hosting hosts never resolve, whatever a profile claims.
  */
 export const getHostCoordinatorSlug = createServerFn({ method: "GET" }).handler(
-  async (): Promise<string | null> => {
-    const { getRequestHeader } = await import("@tanstack/react-start/server");
-    const host = normalizeHost(getRequestHeader("x-forwarded-host") ?? getRequestHeader("host"));
-    if (!host || isPlatformHost(host, process.env.PUBLIC_SITE_URL)) return null;
-    // biome-ignore lint/suspicious/noExplicitAny: RPC not in generated types yet
-    const { data, error } = await (supabase as any).rpc("get_coordinator_slug_by_domain", {
-      p_host: host,
-    });
-    if (error) {
-      console.error("getHostCoordinatorSlug error", error);
-      return null;
-    }
-    const slug = typeof data === "string" ? data : null;
-    return slug && slugSchema.safeParse({ slug }).success ? slug : null;
-  },
+  async (): Promise<string | null> => hostSlug(await requestHost()),
 );

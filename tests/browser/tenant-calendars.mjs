@@ -46,7 +46,7 @@ const barColor = await page.locator('[data-testid="calendar-filter-bar"]').evalu
 check('filter bar uses the calendar\'s own secondary colour', barColor === 'rgb(164, 73, 31)', barColor);
 check('newsletter block is shown because this calendar switched it on', await page.locator('[data-testid="newsletter-signup"]').count() === 1);
 check('page title is the calendar\'s, not the platform\'s', (await page.title()) === 'County Today — Events', await page.title());
-check('the platform credit is still EventHub (the tenant does not rename the platform)', body.includes('EventHub'));
+check('the platform credit is still EventHawk (the tenant does not rename the platform)', body.includes('EventHawk'));
 
 // ---- browsing never crosses calendars -----------------------------------------
 check('shows all of its own events', OWN.every((t) => body.includes(t)), body.slice(0, 300));

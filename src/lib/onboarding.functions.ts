@@ -141,10 +141,22 @@ export const saveCoordinatorProfile = createServerFn({ method: "POST" })
     // A calendar's own domain decides where that host's visitors land, so it
     // is stored as a bare host and can never be one of the platform's own.
     if ("custom_domain" in patch) {
-      patch["custom_domain"] = parseCustomDomain(
-        patch["custom_domain"] as string | null,
-        process.env.PUBLIC_SITE_URL,
-      );
+      // An address the platform itself assigned is left as it is when the
+      // form sends it back unchanged; only a new value is checked.
+      const { data: current } = await sb
+        .from("coordinator_profiles")
+        .select("custom_domain")
+        .eq("coordinator_id", context.userId)
+        .maybeSingle();
+      const typed = String(patch["custom_domain"] ?? "").trim().toLowerCase();
+      if (current?.custom_domain && typed === String(current.custom_domain).toLowerCase()) {
+        delete patch["custom_domain"];
+      } else {
+        patch["custom_domain"] = parseCustomDomain(
+          patch["custom_domain"] as string | null,
+          process.env.PUBLIC_SITE_URL,
+        );
+      }
     }
     if (Object.keys(patch).length === 0) {
       return (await getCoordinatorProfile()) as CoordinatorProfile;

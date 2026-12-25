@@ -238,7 +238,7 @@ export function BrandingSettings() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Shown behind your calendar's header on your public page ({`eventhub.app/c/${profile?.slug ?? "your-slug"}`}).
+            Shown behind your calendar's header on your public page ({`eventhawk.com/${profile?.slug ?? "yourtown"}`}).
             Not shown in the embed widget -- that's a deliberately compact strip meant to sit
             quietly inside someone else's page, not carry a full banner photo.
             Best at 1920×480 (a wide 4:1 banner) -- anything else is cropped to fit.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { parseDraft, serializeDraft, draftHasText, photoProblem, DRAFT_FIELDS } from '../../src/lib/submission-draft.ts';
-const fields = { submitted_by_email: 'a@b.co', contact_name: 'Ann', title: 'Fish Fry', description: 'Line 1\nLine 2', location: 'Dock', category: 'social', date: '2027-05-01', start: '18:00', end: '' };
+const fields = { submitted_by_email: 'a@b.co', contact_name: 'Ann', title: 'Fish Fry', description: 'Line 1\nLine 2', venue: 'Dock', address: '', city: 'Sneads', zip: '', category: 'social', date: '2027-05-01', start: '18:00', end: '' };
 const draft = { fields, calendar: 'jaco-today', area: 'Marianna' };
 assert.deepEqual(parseDraft(serializeDraft(draft)), draft, 'what was typed comes back exactly');
 assert.equal(serializeDraft({ ...draft, fields: { ...fields, hp: 'bot', imageUrl: 'x' } }).includes('bot'), false, 'only the listed text fields are kept');

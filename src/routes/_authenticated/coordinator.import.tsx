@@ -49,9 +49,9 @@ import { fmtEventDate, fmtTime } from "@/lib/event-dates";
 export const Route = createFileRoute("/_authenticated/coordinator/import")({
   head: () => ({
     meta: [
-      { title: "Import events — EventHub" },
+      { title: "Import events — EventHawk" },
       { name: "description", content: "Add many events at once from a spreadsheet (CSV) or an iCal calendar." },
-      { property: "og:title", content: "Import events — EventHub" },
+      { property: "og:title", content: "Import events — EventHawk" },
       { property: "og:description", content: "Preview and validate spreadsheet or calendar events before importing into your own calendar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

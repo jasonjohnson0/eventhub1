@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/v1/")({
     handlers: {
       GET: async () =>
         jsonOk({
-          name: "EventHub REST API",
+          name: "EventHawk REST API",
           version: "v1",
           note: "Server-to-server API for a coordinator's own automations (Zapier/Make/curl). Not the same thing as /mcp, which is OAuth-scoped agent tooling for signed-in users.",
           auth: "Authorization: Bearer eh_live_<key> -- create a key under Settings -> API keys.",

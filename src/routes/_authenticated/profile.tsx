@@ -12,8 +12,8 @@ export const Route = createFileRoute("/_authenticated/profile")({
   component: ProfilePage,
   head: () => ({
     meta: [
-      { title: "My profile — EventHub" },
-      { name: "description", content: "Manage your EventHub account and password." },
+      { title: "My profile — EventHawk" },
+      { name: "description", content: "Manage your EventHawk account and password." },
     ],
   }),
 });

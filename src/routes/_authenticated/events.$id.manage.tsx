@@ -83,7 +83,7 @@ const VISIBILITY_UI: Record<Visibility, { label: string; hint: string; icon: Rea
 
 export const Route = createFileRoute("/_authenticated/events/$id/manage")({
   component: EventPage,
-  head: () => ({ meta: [{ title: "Event — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Event — EventHawk" }] }),
 });
 
 type Data = Awaited<ReturnType<typeof getEvent>>;

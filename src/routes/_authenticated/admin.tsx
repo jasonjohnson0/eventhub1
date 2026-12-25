@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
     if (!context.isAdmin) throw redirect({ to: "/dashboard" });
   },
   component: AdminLayout,
-  head: () => ({ meta: [{ title: "Admin — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Admin — EventHawk" }] }),
 });
 
 const tabs: ReadonlyArray<{ title: string; to: string; exact?: boolean }> = [

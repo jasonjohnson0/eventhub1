@@ -37,7 +37,7 @@ export const Route = createFileRoute("/c/$slug_/p/$id")({
         This profile either does not exist or is not part of this calendar.
       </p>
       <Link to="/events" className="mt-2 font-semibold text-fuchsia-600 hover:underline">
-        Browse all events
+        Find a calendar
       </Link>
     </div>
   ),

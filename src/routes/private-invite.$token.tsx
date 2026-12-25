@@ -19,7 +19,7 @@ export const Route = createFileRoute("/private-invite/$token")({
   component: PrivateInvitePage,
   head: () => ({
     meta: [
-      { title: "Private event invitation — EventHub" },
+      { title: "Private event invitation — EventHawk" },
       { name: "robots", content: "noindex, nofollow" },
       { name: "referrer", content: "no-referrer" },
     ],
@@ -126,7 +126,7 @@ function PrivateInvitePage() {
               {error}
             </p>
             <Button asChild variant="ghost" className="mt-6 rounded-full">
-              <Link to="/events">Back to events</Link>
+              <Link to="/events">Find a calendar</Link>
             </Button>
           </>
         )}

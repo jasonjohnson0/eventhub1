@@ -147,7 +147,7 @@ export function EmbedCodeManager() {
             </Select>
             <p className="text-xs text-muted-foreground">
               Whatever look you've picked under Styling shows up here too -- the embed reads
-              the same colors as your calendar on EventHub.
+              the same colors as your calendar on EventHawk.
             </p>
           </div>
 
@@ -182,10 +182,10 @@ export function EmbedCodeManager() {
                   href="/downloads/eventhub-calendar.zip"
                   className="font-medium underline underline-offset-2"
                 >
-                  EventHub Calendar plugin (.zip)
+                  EventHawk Calendar plugin (.zip)
                 </a>
                 , install it under Plugins → Add New → Upload Plugin, set the host under
-                Settings → EventHub Calendar, then paste this shortcode into any page or post.
+                Settings → EventHawk Calendar, then paste this shortcode into any page or post.
               </>
             }
             value={shortcode}

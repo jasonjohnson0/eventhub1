@@ -39,7 +39,7 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
     return data;
   },
   component: Consent,
-  head: () => ({ meta: [{ title: "Authorize access — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Authorize access — EventHawk" }] }),
   errorComponent: ({ error }) => (
     <main className="flex min-h-screen items-center justify-center p-6 text-center">
       <p className="text-sm text-muted-foreground">
@@ -80,9 +80,9 @@ function Consent() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-md rounded-lg border bg-card p-8 shadow-sm">
-        <h1 className="mb-2 text-xl font-bold">Connect {clientName} to EventHub</h1>
+        <h1 className="mb-2 text-xl font-bold">Connect {clientName} to EventHawk</h1>
         <p className="mb-6 text-sm text-muted-foreground">
-          This lets {clientName} read and manage your events on EventHub as you.
+          This lets {clientName} read and manage your events on EventHawk as you.
         </p>
         {error && (
           <p role="alert" className="mb-4 text-sm text-destructive">

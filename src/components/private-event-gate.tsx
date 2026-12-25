@@ -87,7 +87,7 @@ export function PrivateEventGate({
         <div className="mt-2 text-slate-500">{body}</div>
         {extra}
         <Button asChild variant="ghost" className="mt-6 rounded-full">
-          <Link to="/events">Back to events</Link>
+          <Link to="/events">Find a calendar</Link>
         </Button>
       </div>
     </div>

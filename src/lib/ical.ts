@@ -163,7 +163,7 @@ export function buildIcs(calendarName: string, events: IcalEvent[], now: Date = 
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//EventHub//Distribution//EN",
+    "PRODID:-//EventHawk//Distribution//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     fold(`X-WR-CALNAME:${icalEscape(calendarName)}`),

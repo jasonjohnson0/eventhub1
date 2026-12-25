@@ -27,12 +27,12 @@ import { fmtEventDate, fmtTime } from "@/lib/event-dates";
 export const Route = createFileRoute("/_authenticated/coordinator/ingest")({
   head: () => ({
     meta: [
-      { title: "Check a calendar feed — EventHub" },
+      { title: "Check a calendar feed — EventHawk" },
       {
         name: "description",
         content: "Dry-run a calendar feed: see which events are new and which are already on your calendar or waiting for review.",
       },
-      { property: "og:title", content: "Check a calendar feed — EventHub" },
+      { property: "og:title", content: "Check a calendar feed — EventHawk" },
       { property: "og:description", content: "Dry-run an iCal feed for your own calendar without publishing any events." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

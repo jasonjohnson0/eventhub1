@@ -27,7 +27,7 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_authenticated/calendar")({
   component: CalendarPage,
   validateSearch: (s) => searchSchema.parse(s),
-  head: () => ({ meta: [{ title: "Calendar — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Calendar — EventHawk" }] }),
 });
 
 type EventRow = {

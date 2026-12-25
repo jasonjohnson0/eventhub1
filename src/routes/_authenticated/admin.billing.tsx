@@ -16,7 +16,7 @@ import { CircleAlert, BadgeCheck, Clock, CircleDollarSign } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/billing")({
   component: AdminBilling,
-  head: () => ({ meta: [{ title: "Billing — EventHub admin" }] }),
+  head: () => ({ meta: [{ title: "Billing — EventHawk admin" }] }),
 });
 
 const money = (cents: number) =>

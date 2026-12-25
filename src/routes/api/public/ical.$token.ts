@@ -30,7 +30,7 @@ export const Route = createFileRoute("/api/public/ical/$token")({
           /** Returned since migration 20260927100000 (per-event VTIMEZONE). */
           timezone?: string | null;
         }>;
-        const ics = buildIcs("EventHub — My events", events);
+        const ics = buildIcs("EventHawk — My events", events);
         return new Response(ics, {
           status: 200,
           headers: {

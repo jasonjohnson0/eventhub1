@@ -13,6 +13,11 @@ export const submitSchema = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().max(4000).optional().nullable(),
   location: z.string().trim().max(300).optional().nullable(),
+  // The same place in separate parts, when the form collected them.
+  venue_name: z.string().trim().max(120).optional().nullable(),
+  address: z.string().trim().max(160).optional().nullable(),
+  city: z.string().trim().max(80).optional().nullable(),
+  zip: z.string().trim().max(10).optional().nullable(),
   category: savableCategory.default("other"),
   start_time: z.string().min(8).max(40),
   // Optional -- organizers often don't know an exact end time, and a hard
@@ -50,7 +55,7 @@ export async function notifySubmitter(to: string, subject: string, body: string)
     await sendPlatformEmail({
       to,
       subject,
-      html: `<!doctype html><html><body style="font-family:system-ui,Arial,sans-serif;padding:24px;max-width:600px;margin:auto"><p style="white-space:pre-line">${body}</p><hr style="border:none;border-top:1px solid #eee;margin:24px 0"/><p style="font-size:12px;color:#888">EventHub</p></body></html>`,
+      html: `<!doctype html><html><body style="font-family:system-ui,Arial,sans-serif;padding:24px;max-width:600px;margin:auto"><p style="white-space:pre-line">${body}</p><hr style="border:none;border-top:1px solid #eee;margin:24px 0"/><p style="font-size:12px;color:#888">EventHawk</p></body></html>`,
       text: body,
     });
   } catch {

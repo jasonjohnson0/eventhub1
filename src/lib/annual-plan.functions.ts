@@ -52,7 +52,7 @@ export const createAnnualCheckout = createServerFn({ method: "POST" })
             unit_amount: ANNUAL_PLAN_CENTS,
             recurring: { interval: "year" },
             product_data: {
-              name: "EventHub annual plan",
+              name: "EventHawk annual plan",
               description: "Removes platform ads from your calendar for one year, auto-renews annually.",
             },
           },

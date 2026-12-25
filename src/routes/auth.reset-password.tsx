@@ -10,7 +10,7 @@ import { SiteFooter } from "@/components/site-footer";
 export const Route = createFileRoute("/auth/reset-password")({
   ssr: false,
   component: ResetPasswordPage,
-  head: () => ({ meta: [{ title: "Set a new password — EventHub" }] }),
+  head: () => ({ meta: [{ title: "Set a new password — EventHawk" }] }),
 });
 
 function ResetPasswordPage() {

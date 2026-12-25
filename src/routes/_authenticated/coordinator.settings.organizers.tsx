@@ -5,9 +5,9 @@ export const Route = createFileRoute("/_authenticated/coordinator/settings/organ
   component: OrganizersPage,
   head: () => ({
     meta: [
-      { title: "Organizer profiles — EventHub" },
+      { title: "Organizer profiles — EventHawk" },
       { name: "description", content: "Manage organizer and speaker profiles you can attach to events." },
-      { property: "og:title", content: "Organizer profiles — EventHub" },
+      { property: "og:title", content: "Organizer profiles — EventHawk" },
       { property: "og:description", content: "Manage organizer and speaker profiles for your events." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

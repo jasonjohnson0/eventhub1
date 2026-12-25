@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/site-footer";
+import { PlatformHeader } from "@/components/platform-header";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — EventHub" },
-      { name: "description", content: "How EventHub collects, stores and uses your data." },
+      { title: "Privacy Policy — EventHawk" },
+      { name: "description", content: "How EventHawk collects, stores and uses your data." },
     ],
   }),
   component: PrivacyPage,
@@ -14,15 +15,16 @@ export const Route = createFileRoute("/privacy")({
 function PrivacyPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <PlatformHeader />
       <div className="prose prose-sm mx-auto w-full max-w-2xl flex-1 px-6 py-16 text-foreground [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_p]:mt-3 [&_p]:text-muted-foreground [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-muted-foreground [&_li]:mt-1">
         <h1 className="text-3xl font-bold">Privacy Policy</h1>
         <p className="text-sm text-muted-foreground">Last updated October 2026.</p>
 
         <h2>What this covers</h2>
         <p>
-          This policy covers EventHub, the platform, and every coordinator calendar running on it
+          This policy covers EventHawk, the platform, and every coordinator calendar running on it
           (including this one). Each coordinator owns the events and attendee interactions on
-          their own calendar; EventHub operates the shared infrastructure underneath.
+          their own calendar; EventHawk operates the shared infrastructure underneath.
         </p>
 
         <h2>What we collect</h2>
